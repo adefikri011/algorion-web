@@ -1,50 +1,531 @@
-import { useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
+import {
+  motion,
+  useMotionValueEvent,
+  useScroll,
+  useTransform,
+  type MotionValue,
+  type MotionStyle,
+} from 'motion/react'
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 
-const photos = Array.from({ length: 13 }, (_, index) => ({
-  src: new URL(`../assets/img/image${index + 1}.jpeg`, import.meta.url).href,
-  alt: `Foto kegiatan ALGORION ${index + 1}`,
-}))
+type GalleryPhoto = {
+  src: string
+  srcSet: string
+  alt: string
+  width: number
+  height: number
+}
 
-export function GallerySection() {
-  const [selected, setSelected] = useState<number | null>(null)
-  const closeRef = useRef<HTMLButtonElement>(null)
+const photoDescriptions = [
+  'Sekelompok peserta berdiri berfoto di dalam aula.',
+  'Peserta berkumpul di aula, beberapa mengangkat tangan.',
+  'Sekelompok peserta berfoto di dalam ruangan dekat meja.',
+  'Peserta berbaris untuk berfoto di dalam aula.',
+  'Sekelompok peserta duduk dan berdiri di dalam aula.',
+  'Sekelompok peserta berfoto bersama di luar ruangan.',
+  'Peserta berfoto bersama di area luar ruangan beratap.',
+  'Sekelompok peserta berfoto di area luar ruangan.',
+  'Peserta berdiri berfoto bersama di lapangan.',
+  'Sekelompok peserta duduk mengelilingi meja di dalam ruangan.',
+  'Peserta berkumpul di sekitar meja panjang.',
+  'Sekelompok peserta berpose di meja dalam ruangan.',
+  'Peserta berkumpul di sekitar meja dalam ruangan.',
+]
+
+const photoDimensions = [
+  [3120, 4160],
+  [3120, 4160],
+  [3120, 4160],
+  [3024, 4032],
+  [3024, 4032],
+  [2340, 4160],
+  [2340, 4160],
+  [2340, 4160],
+  [2340, 4160],
+  [1296, 864],
+  [1296, 864],
+  [1296, 864],
+  [960, 1280],
+]
+
+const photos: GalleryPhoto[] = photoDescriptions.map((alt, index) => {
+  const imageNumber = index + 1
+  const small = new URL(`../assets/img/image${imageNumber}-800.webp`, import.meta.url).href
+  const large = new URL(`../assets/img/image${imageNumber}-1400.webp`, import.meta.url).href
+  const [width, height] = photoDimensions[index]
+
+  return {
+    src: small,
+    srcSet: `${small} 800w, ${large} 1400w`,
+    alt,
+    width,
+    height,
+  }
+})
+
+const indoorPhotos = photos.slice(0, 5)
+const outdoorPhotos = photos.slice(5, 9)
+const tablePhotos = photos.slice(9)
+
+function PhotoImage({
+  photo,
+  className,
+  style,
+}: {
+  photo: GalleryPhoto
+  className?: string
+  style?: MotionStyle
+}) {
+  return (
+    <motion.img
+      className={className}
+      src={photo.src}
+      srcSet={photo.srcSet}
+      sizes="(max-width: 767px) 100vw, 1400px"
+      alt={photo.alt}
+      width={photo.width}
+      height={photo.height}
+      loading="eager"
+      decoding="async"
+      style={style}
+    />
+  )
+}
+
+function useImagePreload() {
+  const [isReady, setIsReady] = useState(false)
+  const [failedCount, setFailedCount] = useState(0)
 
   useEffect(() => {
-    if (selected === null) return
-    closeRef.current?.focus()
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSelected(null)
+    let cancelled = false
+
+    const imagePromises = photos.map(async (photo) => {
+      const image = new Image()
+      image.sizes = '(max-width: 767px) 100vw, 1400px'
+      image.srcset = photo.srcSet
+      image.src = photo.src
+
+      try {
+        await image.decode()
+        return null
+      } catch (error) {
+        console.error(`Gagal memuat foto galeri: ${photo.alt}`, error)
+        return error
+      }
+    })
+
+    void Promise.all(imagePromises).then((results) => {
+      if (cancelled) return
+      setFailedCount(results.filter((result) => result !== null).length)
+      setIsReady(true)
+    })
+
+    return () => {
+      cancelled = true
     }
+  }, [])
+
+  return { isReady, failedCount }
+}
+
+function IndoorChapter() {
+  const chapterRef = useRef<HTMLElement>(null)
+  const { scrollYProgress } = useScroll({
+    target: chapterRef,
+    offset: ['start start', 'end end'],
+  })
+  const zoom = useTransform(scrollYProgress, [0, 1], [1, 1.12])
+  const [activePhoto, setActivePhoto] = useState(0)
+
+  useMotionValueEvent(scrollYProgress, 'change', (progress) => {
+    const nextPhoto = Math.min(
+      indoorPhotos.length - 1,
+      Math.floor(progress * indoorPhotos.length),
+    )
+    setActivePhoto((current) => (current === nextPhoto ? current : nextPhoto))
+  })
+
+  return (
+    <section
+      ref={chapterRef}
+      className="gallery__chapter gallery__chapter--indoor"
+      aria-labelledby="gallery-chapter-indoor"
+    >
+      <div className="gallery__chapter-sticky">
+        <h3 id="gallery-chapter-indoor" className="gallery__chapter-title">
+          Satu Ruangan
+        </h3>
+        <div className="gallery__indoor-frames">
+          {indoorPhotos.map((photo, index) => (
+            <motion.figure
+              key={photo.src}
+              className="gallery__indoor-frame"
+              aria-hidden={activePhoto !== index}
+              style={{ opacity: activePhoto === index ? 1 : 0 }}
+            >
+              <PhotoImage
+                photo={photo}
+                className="gallery__indoor-image"
+                style={{ scale: zoom, transformOrigin: '50% 70%' }}
+              />
+            </motion.figure>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function OutdoorStackPhoto({
+  progress,
+  photo,
+  index,
+}: {
+  progress: MotionValue<number>
+  photo: GalleryPhoto
+  index: number
+}) {
+  const start = 0.3 + (index - 1) * 0.22
+  const landing = start + 0.15
+  const y = useTransform(
+    progress,
+    [0, start, landing, 1],
+    ['82svh', '82svh', '0svh', '0svh'],
+  )
+  const tilt = index % 2 === 0 ? -4 : 4
+  const rotate = useTransform(
+    progress,
+    [0, start, landing, 1],
+    [`${tilt}deg`, `${tilt}deg`, `${-tilt}deg`, `${-tilt}deg`],
+  )
+
+  return (
+    <motion.figure
+      className="gallery__outdoor-card gallery__outdoor-card--stack"
+      style={{ y, rotate, zIndex: index + 1 }}
+    >
+      <PhotoImage photo={photo} className="gallery__outdoor-image" />
+    </motion.figure>
+  )
+}
+
+function OutdoorChapter() {
+  const chapterRef = useRef<HTMLElement>(null)
+  const { scrollYProgress } = useScroll({
+    target: chapterRef,
+    offset: ['start start', 'end end'],
+  })
+  const leadScale = useTransform(scrollYProgress, [0, 0.27], [0.36, 1])
+  const leadRotate = useTransform(scrollYProgress, [0, 0.27], [-6, 0])
+  const titleY = useTransform(scrollYProgress, [0, 1], [0, -48])
+
+  return (
+    <section
+      ref={chapterRef}
+      className="gallery__chapter gallery__chapter--outdoor"
+      aria-labelledby="gallery-chapter-outdoor"
+    >
+      <div className="gallery__chapter-sticky">
+        <motion.h3
+          id="gallery-chapter-outdoor"
+          className="gallery__chapter-title"
+          style={{ y: titleY }}
+        >
+          Di Luar Ruangan
+        </motion.h3>
+        <div className="gallery__outdoor-stage">
+          <motion.figure
+            className="gallery__outdoor-card gallery__outdoor-card--lead"
+            style={{ scale: leadScale, rotate: leadRotate, zIndex: 0 }}
+          >
+            <PhotoImage
+              photo={outdoorPhotos[0]}
+              className="gallery__outdoor-image"
+            />
+          </motion.figure>
+          {outdoorPhotos.slice(1).map((photo, index) => (
+            <OutdoorStackPhoto
+              key={photo.src}
+              progress={scrollYProgress}
+              photo={photo}
+              index={index + 1}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function FallingTablePhoto({
+  progress,
+  photo,
+  index,
+}: {
+  progress: MotionValue<number>
+  photo: GalleryPhoto
+  index: number
+}) {
+  const start = 0.08 + index * 0.22
+  const landing = start + 0.18
+  const tilt = [-6, 5, -3, 7][index]
+  const offset = [-7, 6, -3, 8][index]
+  const y = useTransform(
+    progress,
+    [0, start, landing, 1],
+    ['-82svh', '-82svh', '0svh', '0svh'],
+  )
+  const x = useTransform(
+    progress,
+    [0, start, landing, 1],
+    [`${offset}vw`, `${offset}vw`, `${offset}vw`, `${offset}vw`],
+  )
+  const rotate = useTransform(
+    progress,
+    [0, start, landing, 1],
+    [`${tilt + 1}deg`, `${tilt + 1}deg`, `${tilt}deg`, `${tilt}deg`],
+  )
+  const rotateX = useTransform(
+    progress,
+    [0, start, landing, 1],
+    ['32deg', '32deg', '0deg', '0deg'],
+  )
+
+  return (
+    <motion.figure
+      className={`gallery__table-card gallery__table-card--${index + 1}${index === 3 ? ' gallery__table-card--portrait' : ''}`}
+      style={{ x, y, rotate, rotateX, zIndex: index + 1 }}
+    >
+      <PhotoImage photo={photo} className="gallery__table-image" />
+    </motion.figure>
+  )
+}
+
+function TableChapter() {
+  const chapterRef = useRef<HTMLElement>(null)
+  const { scrollYProgress } = useScroll({
+    target: chapterRef,
+    offset: ['start start', 'end end'],
+  })
+
+  return (
+    <section
+      ref={chapterRef}
+      className="gallery__chapter gallery__chapter--table"
+      aria-labelledby="gallery-chapter-table"
+    >
+      <div className="gallery__chapter-sticky gallery__table-stage">
+        <h3 id="gallery-chapter-table" className="gallery__chapter-title">
+          Satu Meja
+        </h3>
+        {tablePhotos.map((photo, index) => (
+          <FallingTablePhoto
+            key={photo.src}
+            progress={scrollYProgress}
+            photo={photo}
+            index={index}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function StaticChapter({
+  title,
+  chapterClass,
+  chapterId,
+  chapterPhotos,
+}: {
+  title: string
+  chapterClass: string
+  chapterId: string
+  chapterPhotos: GalleryPhoto[]
+}) {
+  return (
+    <section
+      className={`gallery__static-chapter ${chapterClass}`}
+      aria-labelledby={chapterId}
+    >
+      <h3 id={chapterId} className="gallery__static-title">
+        {title}
+      </h3>
+      <div className="gallery__static-photos">
+        {chapterPhotos.map((photo) => (
+          <figure className="gallery__static-photo" key={photo.src}>
+            <PhotoImage photo={photo} />
+          </figure>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function StaticStory() {
+  return (
+    <div className="gallery__static-story">
+      <StaticChapter
+        title="Satu Ruangan"
+        chapterClass="gallery__static-chapter--indoor"
+        chapterId="gallery-static-indoor"
+        chapterPhotos={indoorPhotos}
+      />
+      <StaticChapter
+        title="Di Luar Ruangan"
+        chapterClass="gallery__static-chapter--outdoor"
+        chapterId="gallery-static-outdoor"
+        chapterPhotos={outdoorPhotos}
+      />
+      <StaticChapter
+        title="Satu Meja"
+        chapterClass="gallery__static-chapter--table"
+        chapterId="gallery-static-table"
+        chapterPhotos={tablePhotos}
+      />
+    </div>
+  )
+}
+
+function AnimatedStory() {
+  return (
+    <div className="gallery__animated-story">
+      <IndoorChapter />
+      <OutdoorChapter />
+      <TableChapter />
+    </div>
+  )
+}
+
+function GalleryStory() {
+  const prefersReducedMotion = usePrefersReducedMotion()
+  return prefersReducedMotion ? <StaticStory /> : <AnimatedStory />
+}
+
+export function GallerySection() {
+  const { isReady, failedCount } = useImagePreload()
+  const [selected, setSelected] = useState<number | null>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const previousRef = useRef<HTMLButtonElement>(null)
+  const nextRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const pointerStart = useRef<{ x: number; y: number } | null>(null)
+  const isOpen = selected !== null
+
+  const closeLightbox = useCallback(() => setSelected(null), [])
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    const previousOverflow = document.body.style.overflow
+    const opener = triggerRef.current
+    document.body.style.overflow = 'hidden'
+    closeRef.current?.focus()
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeLightbox()
+        return
+      }
+      if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        setSelected((current) =>
+          current === null ? null : (current + 1) % photos.length,
+        )
+        return
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        setSelected((current) =>
+          current === null
+            ? null
+            : (current - 1 + photos.length) % photos.length,
+        )
+        return
+      }
+      if (event.key !== 'Tab') return
+
+      const first = closeRef.current
+      const last = nextRef.current
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last?.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first?.focus()
+      }
+    }
+
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [selected])
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousOverflow
+      opener?.focus()
+    }
+  }, [closeLightbox, isOpen])
+
+  const changePhoto = (direction: -1 | 1) => {
+    setSelected((current) =>
+      current === null ? null : (current + direction + photos.length) % photos.length,
+    )
+  }
+
+  const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = pointerStart.current
+    pointerStart.current = null
+    if (!start) return
+
+    const deltaX = event.clientX - start.x
+    const deltaY = event.clientY - start.y
+    if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY)) return
+    changePhoto(deltaX < 0 ? 1 : -1)
+  }
 
   return (
     <section id="galeri" className="gallery" aria-labelledby="galeri-title">
-      <div className="gallery__inner">
-        <header className="gallery__head">
-          <h2 id="galeri-title" className="section-title">Galeri</h2>
-        </header>
-        <div className="gallery__grid">
-          {photos.map((photo, index) => (
-            <button
-              type="button"
-              className="gallery__item"
-              key={photo.src}
-              onClick={() => setSelected(index)}
-              aria-label={`Buka foto ${index + 1}`}
-            >
-              <img
-                src={photo.src}
-                alt={photo.alt}
-                width="3120"
-                height="4160"
-                loading="lazy"
-              />
-            </button>
-          ))}
+      <header className="gallery__head">
+        <h2 id="galeri-title" className="section-title">
+          Rekap Kami
+        </h2>
+      </header>
+
+      <div className="gallery__story-shell" aria-busy={!isReady}>
+        <div
+          className={`gallery__story-content${isReady ? ' is-ready' : ''}`}
+          aria-hidden={!isReady}
+        >
+          <GalleryStory />
         </div>
+        {!isReady && (
+          <p className="gallery__loading" role="status">
+            Memuat foto rekap...
+          </p>
+        )}
+      </div>
+
+      {failedCount > 0 && (
+        <p className="gallery__load-error" role="alert">
+          {failedCount} foto tidak berhasil dimuat. Muat ulang halaman untuk mencoba lagi.
+        </p>
+      )}
+
+      <div className="gallery__all-photos">
+        <button
+          ref={triggerRef}
+          className="gallery__all-button"
+          type="button"
+          disabled={!isReady}
+          onClick={() => setSelected(0)}
+          aria-haspopup="dialog"
+        >
+          Lihat semua foto
+        </button>
       </div>
 
       {selected !== null && (
@@ -52,26 +533,55 @@ export function GallerySection() {
           className="gallery__lightbox"
           role="dialog"
           aria-modal="true"
-          aria-label={`Foto ${selected + 1}`}
+          aria-labelledby="gallery-lightbox-title"
           onClick={(event) => {
-            if (event.target === event.currentTarget) setSelected(null)
+            if (event.target === event.currentTarget) closeLightbox()
           }}
         >
+          <h2 id="gallery-lightbox-title" className="gallery__visually-hidden">
+            Galeri foto
+          </h2>
           <button
             ref={closeRef}
             type="button"
-            className="gallery__close"
-            aria-label="Tutup foto"
-            onClick={() => setSelected(null)}
+            className="gallery__lightbox-control gallery__close"
+            onClick={closeLightbox}
           >
-            <X size={24} strokeWidth={2.2} aria-hidden="true" />
+            Tutup
           </button>
-          <img
-            src={photos[selected].src}
-            alt={photos[selected].alt}
-            width="3120"
-            height="4160"
-          />
+          <div
+            className="gallery__lightbox-media"
+            onPointerDown={(event) => {
+              pointerStart.current = { x: event.clientX, y: event.clientY }
+            }}
+            onPointerUp={onPointerUp}
+            onPointerCancel={() => {
+              pointerStart.current = null
+            }}
+          >
+            <PhotoImage photo={photos[selected]} />
+          </div>
+          <div className="gallery__lightbox-controls">
+            <button
+              ref={previousRef}
+              type="button"
+              className="gallery__lightbox-control"
+              onClick={() => changePhoto(-1)}
+            >
+              Sebelumnya
+            </button>
+            <p className="gallery__lightbox-count" aria-live="polite">
+              {selected + 1} / {photos.length}
+            </p>
+            <button
+              ref={nextRef}
+              type="button"
+              className="gallery__lightbox-control"
+              onClick={() => changePhoto(1)}
+            >
+              Berikutnya
+            </button>
+          </div>
         </div>
       )}
     </section>
