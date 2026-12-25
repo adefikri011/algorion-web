@@ -19,4 +19,4 @@ export const jargonParts = ['THINK SMART,', 'ACT TOGETHER,', 'CREATE SOLUTIONS']
 export const keywords = ['LOGIC', 'UNITY', 'SOLUTION'] as const
 
 /** Perkiraan durasi sebelum metadata audio selesai dimuat (detik). */
-export const audioDurationFallback = 142
+export const audioDurationFallback = 140

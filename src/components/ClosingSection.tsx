@@ -1,5 +1,7 @@
 import { ArrowUpRight } from 'lucide-react'
 import logoUrl from '../assets/logo.webp'
+import hmtiUrl from '../assets/img/logo_hmti.png'
+import hakrabUrl from '../assets/img/logo_hakrab.png'
 import { instagramUrl, jargonLine, siteConfig } from '../config/site'
 import { InstagramIcon } from './icons'
 
@@ -34,9 +36,10 @@ export function ClosingSection() {
       </div>
 
       <footer className="footer">
-        <div className="footer__brand">
-          <img src={logoUrl} alt="" width="36" height="36" loading="lazy" decoding="async" />
-          <span>ALGORION IV</span>
+        <div className="footer__logos" aria-label="ALGORION, HMTI, HAKRAB 2026">
+          <img src={logoUrl} alt="ALGORION IV" width="44" height="44" loading="lazy" decoding="async" />
+          <img src={hmtiUrl} alt="HMTI" width="44" height="44" loading="lazy" decoding="async" />
+          <img src={hakrabUrl} alt="HAKRAB 2026" width="44" height="44" loading="lazy" decoding="async" />
         </div>
         <p className="footer__jargon">{jargonLine}</p>
       </footer>

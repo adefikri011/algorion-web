@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { lirik as lirikMentah } from 'virtual:lirik'
-import jargonUrl from '../assets/jargon.mp3'
 import { audioDurationFallback, keywords } from '../config/site'
 
 function formatWaktu(detik: number): string {
@@ -30,7 +29,8 @@ function kataKunciAktif(teks: string): string | null {
 
 export function YellStage() {
   const baris = useMemo(
-    () => [...lirikMentah].sort((a, b) => a.waktu - b.waktu),
+    () => [...lirikMentah]
+      .sort((a, b) => a.waktu - b.waktu),
     [],
   )
   const adaLirik = baris.length > 0
@@ -38,12 +38,19 @@ export function YellStage() {
   const audioRef = useRef<HTMLAudioElement>(null)
   const fillRef = useRef<HTMLDivElement>(null)
   const rangeRef = useRef<HTMLInputElement>(null)
+  const lyricsRef = useRef<HTMLDivElement>(null)
+  const currentLineRef = useRef<HTMLParagraphElement>(null)
 
   const [playing, setPlaying] = useState(false)
   const [duration, setDuration] = useState(audioDurationFallback)
   const [currentTime, setCurrentTime] = useState(0)
   const [activeIndex, setActiveIndex] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [calibrationTimes, setCalibrationTimes] = useState<Record<number, number>>({})
+  const calibrationEnabled =
+    import.meta.env.DEV &&
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).has('kalibrasi')
 
   const aktif = Math.max(0, Math.min(activeIndex, Math.max(0, baris.length - 1)))
   const barisAktif = adaLirik ? baris[aktif] : null
@@ -113,6 +120,32 @@ export function YellStage() {
     gambarUlangProgres(currentTime, duration)
   }, [currentTime, duration, gambarUlangProgres])
 
+  useEffect(() => {
+    const card = lyricsRef.current
+    const line = currentLineRef.current
+    if (!card || !line) return
+    const offset = line.offsetTop - card.clientHeight / 2 + line.clientHeight / 2
+    card.scrollTo({ top: Math.max(0, offset), behavior: 'smooth' })
+  }, [aktif])
+
+  const recordCalibrationLine = () => {
+    const audio = audioRef.current
+    if (!audio) return
+    setCalibrationTimes((previous) => ({
+      ...previous,
+      [aktif]: Number(audio.currentTime.toFixed(3)),
+    }))
+  }
+
+  const copyCalibration = async () => {
+    const result = baris.map((line, index) => ({
+      waktu: calibrationTimes[index] ?? line.waktu,
+      teks: line.teks,
+      ...(line.jenis ? { jenis: line.jenis } : {}),
+    }))
+    await navigator.clipboard.writeText(JSON.stringify(result, null, 2))
+  }
+
   const togglePlay = async () => {
     const audio = audioRef.current
     if (!audio) return
@@ -127,7 +160,7 @@ export function YellStage() {
       const baruDimuat = !audio.getAttribute('src')
       const mulaiDari = currentTime
       if (baruDimuat) {
-        audio.src = jargonUrl
+        audio.src = '/yelyel_algorion_rombongan.mp3'
         audio.load()
       }
       if (audio.ended || (!baruDimuat && Number.isFinite(audio.duration) && audio.currentTime >= audio.duration - 0.05)) {
@@ -203,13 +236,14 @@ export function YellStage() {
           </div>
 
           <div className="yell__panel">
-            <div className="yell__lyrics" aria-label="Lirik yel-yel">
+            <div ref={lyricsRef} className="yell__lyrics" aria-label="Lirik yel-yel">
               {adaLirik && barisAktif ? (
                 <>
                   <p className="yell__line yell__line--prev" aria-hidden="true">
                     {barisSebelum?.teks ?? ''}
                   </p>
                   <p
+                    ref={currentLineRef}
                     className={`yell__line yell__line--current${barisAktif.jenis === 'aba-aba' ? ' is-cue' : ''}`}
                     aria-live="polite"
                     aria-atomic="true"
@@ -277,6 +311,18 @@ export function YellStage() {
               <p className="yell__error" role="alert">
                 {error}
               </p>
+            )}
+
+            {calibrationEnabled && (
+              <div className="yell__calibration" aria-label="Kalibrasi waktu lirik">
+                <button type="button" onClick={recordCalibrationLine}>
+                  Mulai baris: {aktif + 1}
+                </button>
+                <button type="button" onClick={copyCalibration}>
+                  Salin hasil
+                </button>
+                <span>{Object.keys(calibrationTimes).length}/{baris.length}</span>
+              </div>
             )}
 
             <p className="sr-only">

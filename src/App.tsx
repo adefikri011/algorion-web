@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { CinemaSection } from './components/CinemaSection'
 import { ClosingSection } from './components/ClosingSection'
+import { GallerySection } from './components/GallerySection'
 import { HeroBirth } from './components/HeroBirth'
+import { BrandBadge } from './components/BrandBadge'
 import { ProcessSteps } from './components/ProcessSteps'
 import { SceneBoundary } from './components/SceneBoundary'
-import { SiteHeader } from './components/SiteHeader'
 import { YellStage } from './components/YellStage'
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
 
@@ -36,11 +37,7 @@ function App() {
   return (
     <>
       <div className="site" id="atas">
-        <a className="skip-link" href="#konten">
-          Lewati ke konten utama
-        </a>
-
-        <SiteHeader />
+        <BrandBadge />
 
         <main id="konten" className="site-main">
           <div id="panggung">
@@ -57,6 +54,7 @@ function App() {
           </div>
 
           <YellStage />
+          <GallerySection />
           <CinemaSection />
           <ClosingSection />
         </main>
