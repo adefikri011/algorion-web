@@ -13,6 +13,7 @@ import {
   type MotionValue,
   type MotionStyle,
 } from 'motion/react'
+import { createPortal } from 'react-dom'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 
 type GalleryPhoto = {
@@ -524,60 +525,63 @@ export function GallerySection() {
       </div>
 
       {selected !== null && (
-        <div
-          className="gallery__lightbox"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="gallery-lightbox-title"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) closeLightbox()
-          }}
-        >
-          <h2 id="gallery-lightbox-title" className="gallery__visually-hidden">
-            Galeri foto
-          </h2>
-          <button
-            ref={closeRef}
-            type="button"
-            className="gallery__lightbox-control gallery__close"
-            onClick={closeLightbox}
-          >
-            Tutup
-          </button>
+        createPortal(
           <div
-            className="gallery__lightbox-media"
-            onPointerDown={(event) => {
-              pointerStart.current = { x: event.clientX, y: event.clientY }
-            }}
-            onPointerUp={onPointerUp}
-            onPointerCancel={() => {
-              pointerStart.current = null
+            className="gallery__lightbox"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="gallery-lightbox-title"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) closeLightbox()
             }}
           >
-            <PhotoImage photo={photos[selected]} />
-          </div>
-          <div className="gallery__lightbox-controls">
+            <h2 id="gallery-lightbox-title" className="gallery__visually-hidden">
+              Galeri foto
+            </h2>
             <button
-              ref={previousRef}
+              ref={closeRef}
               type="button"
-              className="gallery__lightbox-control"
-              onClick={() => changePhoto(-1)}
+              className="gallery__lightbox-control gallery__close"
+              onClick={closeLightbox}
             >
-              Sebelumnya
+              Tutup
             </button>
-            <p className="gallery__lightbox-count" aria-live="polite">
-              {selected + 1} / {photos.length}
-            </p>
-            <button
-              ref={nextRef}
-              type="button"
-              className="gallery__lightbox-control"
-              onClick={() => changePhoto(1)}
+            <div
+              className="gallery__lightbox-media"
+              onPointerDown={(event) => {
+                pointerStart.current = { x: event.clientX, y: event.clientY }
+              }}
+              onPointerUp={onPointerUp}
+              onPointerCancel={() => {
+                pointerStart.current = null
+              }}
             >
-              Berikutnya
-            </button>
-          </div>
-        </div>
+              <PhotoImage photo={photos[selected]} />
+            </div>
+            <div className="gallery__lightbox-controls">
+              <button
+                ref={previousRef}
+                type="button"
+                className="gallery__lightbox-control"
+                onClick={() => changePhoto(-1)}
+              >
+                Sebelumnya
+              </button>
+              <p className="gallery__lightbox-count" aria-live="polite">
+                {selected + 1} / {photos.length}
+              </p>
+              <button
+                ref={nextRef}
+                type="button"
+                className="gallery__lightbox-control"
+                onClick={() => changePhoto(1)}
+              >
+                Berikutnya
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )
       )}
     </section>
   )
