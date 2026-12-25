@@ -1130,8 +1130,7 @@
     object-position: 50% 60%;
   }
 
-  .gallery__outdoor-stage,
-  .gallery__table-stage {
+  .gallery__outdoor-stage {
     position: absolute;
     inset: 0;
     display: grid;
@@ -1178,6 +1177,9 @@
   }
 
   .gallery__table-stage {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
     perspective: 1200px;
     transform-style: preserve-3d;
     background: var(--color-alg-deep);

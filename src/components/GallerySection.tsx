@@ -273,19 +273,14 @@ function FallingTablePhoto({
   photo: GalleryPhoto
   index: number
 }) {
-  const start = 0.08 + index * 0.22
-  const landing = start + 0.18
+  const start = index * 0.17
+  const landing = start + 0.16
   const tilt = [-6, 5, -3, 7][index]
   const offset = [-7, 6, -3, 8][index]
   const y = useTransform(
     progress,
     [0, start, landing, 1],
-    ['-82svh', '-82svh', '0svh', '0svh'],
-  )
-  const x = useTransform(
-    progress,
-    [0, start, landing, 1],
-    [`${offset}vw`, `${offset}vw`, `${offset}vw`, `${offset}vw`],
+    ['-30svh', '-30svh', '0svh', '0svh'],
   )
   const rotate = useTransform(
     progress,
@@ -301,7 +296,7 @@ function FallingTablePhoto({
   return (
     <motion.figure
       className={`gallery__table-card gallery__table-card--${index + 1}${index === 3 ? ' gallery__table-card--portrait' : ''}`}
-      style={{ x, y, rotate, rotateX, zIndex: index + 1 }}
+      style={{ x: `${offset}vw`, y, rotate, rotateX, zIndex: index + 1 }}
     >
       <PhotoImage photo={photo} className="gallery__table-image" />
     </motion.figure>

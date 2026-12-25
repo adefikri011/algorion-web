@@ -47,7 +47,7 @@ export interface BarisLirik {
 | Logo (sumber) | `src/assets/logo.png` | Dipertahankan sebagai master, tidak diimpor langsung |
 | Favicon | `public/favicon.png`, `public/apple-touch-icon.png` | Diturunkan dari logo |
 | Audio yel-yel | `src/assets/jargon.mp3` | Tidak dimuat sampai pengunjung menekan putar |
-| Foto kegiatan | `src/assets/img/image1..13.jpeg` | Disiapkan untuk galeri |
+| Foto galeri | `src/assets/img/image{1..13}-{800,1400}.webp` | Varian responsif untuk galeri |
 | Logo HMTI dan HAKRAB | `src/assets/img/logo_hmti.png`, `logo_hakrab.png` | Dipakai apa adanya |
 
 Teks langkah jargon ada di `src/data/content.ts`. URL Instagram, ID video Google Drive,
