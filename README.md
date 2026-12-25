@@ -48,6 +48,7 @@ export interface BarisLirik {
 | Favicon | `public/favicon.png`, `public/apple-touch-icon.png` | Diturunkan dari logo |
 | Pratinjau tautan | `public/og-algorion.jpg` | Gambar Open Graph/Twitter, 1200x630 |
 | Audio yel-yel | `src/assets/jargon.mp3` | Tidak dimuat sampai pengunjung menekan putar |
+| Lagu rekap | `public/everything_u_are.mp3` | Diputar otomatis saat Rekap Kami terlihat, dijeda saat keluar bagian |
 | Foto galeri | `src/assets/img/image{1..13}-{800,1400}.webp` | Varian responsif untuk galeri |
 | Logo HMTI dan HAKRAB | `src/assets/img/logo_hmti.png`, `logo_hakrab.png` | Dipakai apa adanya |
 

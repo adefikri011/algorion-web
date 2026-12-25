@@ -71,9 +71,11 @@ const photos: GalleryPhoto[] = photoDescriptions.map((alt, index) => {
   }
 })
 
+const recapAudioSource = '/everything_u_are.mp3'
 const indoorPhotos = photos.slice(0, 5)
 const outdoorPhotos = photos.slice(5, 9)
 const tablePhotos = photos.slice(9)
+const indoorPhotoPassCount = 3
 
 function PhotoImage({
   photo,
@@ -146,10 +148,11 @@ function IndoorChapter() {
   const [activePhoto, setActivePhoto] = useState(0)
 
   useMotionValueEvent(scrollYProgress, 'change', (progress) => {
-    const nextPhoto = Math.min(
-      indoorPhotos.length - 1,
-      Math.floor(progress * indoorPhotos.length),
+    const sequenceIndex = Math.min(
+      indoorPhotos.length * indoorPhotoPassCount - 1,
+      Math.floor(progress * indoorPhotos.length * indoorPhotoPassCount),
     )
+    const nextPhoto = sequenceIndex % indoorPhotos.length
     setActivePhoto((current) => (current === nextPhoto ? current : nextPhoto))
   })
 
@@ -406,6 +409,11 @@ function GalleryStory() {
 
 export function GallerySection() {
   const { isReady, failedCount } = useImagePreload()
+  const galleryRef = useRef<HTMLElement>(null)
+  const audioRef = useRef<HTMLAudioElement>(null)
+  const autoPlayAttemptedRef = useRef(false)
+  const autoPlayBlockedRef = useRef(false)
+  const [musicMessage, setMusicMessage] = useState('')
   const [selected, setSelected] = useState<number | null>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const previousRef = useRef<HTMLButtonElement>(null)
@@ -415,6 +423,67 @@ export function GallerySection() {
   const isOpen = selected !== null
 
   const closeLightbox = useCallback(() => setSelected(null), [])
+
+  const playRecapAudio = useCallback(async () => {
+    const audio = audioRef.current
+    if (!audio) return
+
+    try {
+      await audio.play()
+      autoPlayBlockedRef.current = false
+      setMusicMessage('')
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'NotAllowedError') {
+        autoPlayBlockedRef.current = true
+        setMusicMessage('Browser memblokir pemutaran otomatis.')
+        return
+      }
+      if (error instanceof DOMException && error.name === 'AbortError') return
+
+      console.error('Audio rekap tidak dapat diputar.', error)
+      setMusicMessage('Lagu tidak dapat diputar. Coba lagi.')
+    }
+  }, [])
+
+  useEffect(() => {
+    const section = galleryRef.current
+    if (!section) return
+
+    if (typeof IntersectionObserver === 'undefined') {
+      setMusicMessage('Browser ini tidak mendukung pemutaran otomatis.')
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const audio = audioRef.current
+        if (!entry || !audio) return
+
+        if (entry.isIntersecting) {
+          if (!autoPlayAttemptedRef.current) {
+            autoPlayAttemptedRef.current = true
+            void playRecapAudio()
+          } else if (
+            !autoPlayBlockedRef.current &&
+            audio.paused &&
+            !audio.ended
+          ) {
+            void playRecapAudio()
+          }
+        } else {
+          if (!audio.paused) audio.pause()
+          if (audio.currentTime !== 0) audio.currentTime = 0
+        }
+      },
+      { threshold: 0.01 },
+    )
+
+    observer.observe(section)
+    return () => {
+      observer.disconnect()
+      audioRef.current?.pause()
+    }
+  }, [playRecapAudio])
 
   useEffect(() => {
     if (!isOpen) return
@@ -484,12 +553,35 @@ export function GallerySection() {
   }
 
   return (
-    <section id="galeri" className="gallery" aria-labelledby="galeri-title">
+    <section
+      ref={galleryRef}
+      id="galeri"
+      className="gallery"
+      aria-labelledby="galeri-title"
+    >
       <header className="gallery__head">
         <h2 id="galeri-title" className="section-title">
           Rekap Kami
         </h2>
+        {musicMessage && (
+          <p className="gallery__audio-status" role="status" aria-live="polite">
+            {musicMessage}
+          </p>
+        )}
       </header>
+
+      <audio
+        ref={audioRef}
+        src={recapAudioSource}
+        preload="none"
+        aria-hidden="true"
+        tabIndex={-1}
+        onPlay={() => setMusicMessage('')}
+        onError={() => {
+          console.error('Audio rekap gagal dimuat.', audioRef.current?.error)
+          setMusicMessage('Lagu rekap gagal dimuat.')
+        }}
+      />
 
       <div className="gallery__story-shell" aria-busy={!isReady}>
         <div

@@ -36,10 +36,58 @@ export function ClosingSection() {
       </div>
 
       <footer className="footer">
-        <div className="footer__logos" aria-label="ALGORION, HMTI, HAKRAB 2026">
-          <img src={logoUrl} alt="ALGORION IV" width="44" height="44" loading="lazy" decoding="async" />
-          <img src={hmtiUrl} alt="HMTI" width="44" height="44" loading="lazy" decoding="async" />
-          <img src={hakrabUrl} alt="HAKRAB 2026" width="44" height="44" loading="lazy" decoding="async" />
+        <div
+          className="footer__logo-badge"
+          role="group"
+          aria-label="Logo ALGORION, HMTI, dan HAKRAB 2026"
+        >
+          <div className="brand-badge__logo-row">
+            <span className="brand-badge__cell brand-badge__cell--algorion">
+              <img
+                src={logoUrl}
+                alt="ALGORION IV"
+                width="1024"
+                height="1024"
+                loading="lazy"
+                decoding="async"
+              />
+            </span>
+            <span className="brand-badge__cell">
+              <img
+                src={hmtiUrl}
+                alt="HMTI"
+                width="1024"
+                height="1024"
+                loading="lazy"
+                decoding="async"
+              />
+            </span>
+            <span className="brand-badge__cell brand-badge__cell--hakrab">
+              <img
+                src={hakrabUrl}
+                alt="HAKRAB 2026"
+                width="1024"
+                height="1024"
+                loading="lazy"
+                decoding="async"
+              />
+            </span>
+          </div>
+          <svg
+            className="brand-badge__edge"
+            viewBox="0 0 320 96"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M 1.5 65 L 160 94 L 318.5 65"
+              fill="none"
+              stroke="#F1AF03"
+              strokeWidth="3"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
         </div>
         <p className="footer__jargon">{jargonLine}</p>
       </footer>
