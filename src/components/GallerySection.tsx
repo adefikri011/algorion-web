@@ -435,7 +435,7 @@ export function GallerySection() {
     } catch (error) {
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
         autoPlayBlockedRef.current = true
-        setMusicMessage('Browser memblokir pemutaran otomatis.')
+        setMusicMessage('Pemutaran otomatis diblokir. Sentuh bagian foto untuk mulai.')
         return
       }
       if (error instanceof DOMException && error.name === 'AbortError') return
@@ -449,9 +449,38 @@ export function GallerySection() {
     const section = galleryRef.current
     if (!section) return
 
+    const onUserGesture = () => {
+      const audio = audioRef.current
+      const bounds = section.getBoundingClientRect()
+      if (
+        !audio ||
+        !autoPlayBlockedRef.current ||
+        !audio.paused ||
+        bounds.bottom <= 0 ||
+        bounds.top >= window.innerHeight
+      ) {
+        return
+      }
+
+      autoPlayBlockedRef.current = false
+      autoPlayAttemptedRef.current = true
+      void playRecapAudio()
+    }
+
+    const removeUserGestureListeners = () => {
+      document.removeEventListener('pointerup', onUserGesture, true)
+      document.removeEventListener('touchend', onUserGesture, true)
+      document.removeEventListener('keydown', onUserGesture, true)
+    }
+
+    document.addEventListener('pointerup', onUserGesture, true)
+    document.addEventListener('touchend', onUserGesture, true)
+    document.addEventListener('keydown', onUserGesture, true)
+
     if (typeof IntersectionObserver === 'undefined') {
-      setMusicMessage('Browser ini tidak mendukung pemutaran otomatis.')
-      return
+      autoPlayBlockedRef.current = true
+      setMusicMessage('Pemutaran otomatis tidak tersedia. Sentuh bagian foto untuk mulai.')
+      return removeUserGestureListeners
     }
 
     const observer = new IntersectionObserver(
@@ -481,6 +510,7 @@ export function GallerySection() {
     observer.observe(section)
     return () => {
       observer.disconnect()
+      removeUserGestureListeners()
       audioRef.current?.pause()
     }
   }, [playRecapAudio])
