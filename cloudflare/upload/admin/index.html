@@ -31,11 +31,13 @@
             id="photos"
             name="photos"
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
             multiple
             required
           />
-          <p class="field-hint">JPG, PNG, atau WebP. Maksimal 15 MB per foto.</p>
+          <p class="field-hint">
+            JPG, PNG, WebP, HEIC, atau HEIF. Maksimal 15 MB per foto. HEIC/HEIF dikonversi ke JPG saat upload.
+          </p>
         </div>
 
         <div id="photo-fields" class="photo-fields" aria-live="polite">

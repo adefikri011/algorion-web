@@ -141,9 +141,10 @@ Access menolak semua email kecuali yang diizinkan. Worker juga memeriksa tanda t
 audience, issuer, masa berlaku, dan email sebelum menyajikan uploader atau menerima upload.
 Jangan menaruh Access secrets atau kredensial R2 di frontend atau repository.
 
-Uploader menerima JPG, PNG, dan WebP sampai 15 MB per foto. Deskripsi foto opsional; jika
-dikosongkan, gambar mendapat deskripsi alternatif umum "Foto galeri". Foto yang diunggah
-muncul di lightbox galeri publik; tautan fotonya memang dapat
+Uploader menerima JPG, PNG, WebP, HEIC, dan HEIF sampai 15 MB per foto. HEIC/HEIF dikonversi
+secara lokal di browser menjadi JPG sebelum dikirim. Deskripsi foto opsional; jika dikosongkan,
+gambar mendapat deskripsi alternatif umum "Foto galeri". Foto yang diunggah muncul di
+lightbox galeri publik; tautan fotonya memang dapat
 dibuka siapa pun. Jika DNS `algorion.me` belum dikelola Cloudflare, hostname Worker dan Access
 perlu disiapkan di Cloudflare sebelum fitur ini dapat dipakai.
 

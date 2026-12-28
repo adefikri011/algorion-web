@@ -1,5 +1,6 @@
 const maxImageBytes = 15 * 1024 * 1024
 const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
+let heicConverterPromise
 
 const uploadForm = document.querySelector('#upload-form')
 const photoInput = document.querySelector('#photos')
@@ -78,16 +79,48 @@ function addFailure(fileName, message) {
 }
 
 async function uploadOne(file, alt, index, total) {
-  if (!allowedTypes.has(file.type)) {
-    throw new Error('Gunakan foto berformat JPG, PNG, atau WebP.')
+  const isHeic = /\.(?:heic|heif)$/i.test(file.name) ||
+    file.type === 'image/heic' ||
+    file.type === 'image/heif'
+  if (!isHeic && !allowedTypes.has(file.type)) {
+    throw new Error('Gunakan foto berformat JPG, PNG, WebP, HEIC, atau HEIF.')
   }
   if (file.size > maxImageBytes) {
     throw new Error('Ukuran foto melebihi batas 15 MB.')
   }
 
-  const bitmap = await createImageBitmap(file)
+  let uploadFile = file
+  if (isHeic) {
+    statusMessage.textContent = `Mengonversi ${file.name} ke JPG...`
+    const heicTo = await loadHeicConverter()
+    let converted
+    try {
+      converted = await heicTo({
+        blob: file,
+        type: 'image/jpeg',
+        quality: 0.9,
+      })
+    } catch (error) {
+      console.error(`Foto HEIC tidak dapat dikonversi: ${file.name}`, error)
+      throw new Error('Foto HEIC tidak dapat dikonversi. Pastikan file tidak rusak.')
+    }
+
+    if (!(converted instanceof Blob) || converted.type !== 'image/jpeg') {
+      throw new Error('Konversi HEIC tidak menghasilkan foto JPG.')
+    }
+    if (converted.size > maxImageBytes) {
+      throw new Error('Hasil konversi melebihi batas 15 MB.')
+    }
+    uploadFile = new File(
+      [converted],
+      file.name.replace(/\.(?:heic|heif)$/i, '.jpg'),
+      { type: 'image/jpeg', lastModified: file.lastModified },
+    )
+  }
+
+  const bitmap = await createImageBitmap(uploadFile)
   const formData = new FormData()
-  formData.append('file', file)
+  formData.append('file', uploadFile)
   formData.append('alt', alt)
   formData.append('width', String(bitmap.width))
   formData.append('height', String(bitmap.height))
@@ -110,6 +143,20 @@ async function uploadOne(file, alt, index, total) {
   }
 
   addResult(file.name, result.url)
+}
+
+function loadHeicConverter() {
+  if (!heicConverterPromise) {
+    heicConverterPromise = import('/heic-to-csp.js')
+      .then(({ heicTo }) => heicTo)
+      .catch((error) => {
+        heicConverterPromise = undefined
+        console.error('Konverter HEIC gagal dimuat.', error)
+        throw new Error('Konverter HEIC gagal dimuat. Coba muat ulang halaman.')
+      })
+  }
+
+  return heicConverterPromise
 }
 
 photoInput.addEventListener('change', () => {
