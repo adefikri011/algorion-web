@@ -18,10 +18,47 @@ import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 
 type GalleryPhoto = {
   src: string
-  srcSet: string
+  srcSet?: string
   alt: string
   width: number
   height: number
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function parsePublicGallery(payload: unknown, origin: string): GalleryPhoto[] {
+  if (!isRecord(payload) || !Array.isArray(payload.photos)) {
+    throw new Error('Daftar foto publik memiliki format yang tidak valid.')
+  }
+
+  return payload.photos.flatMap((entry): GalleryPhoto[] => {
+    if (!isRecord(entry)) return []
+
+    const { key, alt, width, height } = entry
+    if (
+      typeof key !== 'string' ||
+      !/^gallery\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(key) ||
+      typeof alt !== 'string' ||
+      alt.trim().length === 0 ||
+      typeof width !== 'number' ||
+      !Number.isInteger(width) ||
+      typeof height !== 'number' ||
+      !Number.isInteger(height)
+    ) {
+      return []
+    }
+
+    return [
+      {
+        src: new URL(`/images/${key}`, origin).toString(),
+        alt,
+        width,
+        height,
+      },
+    ]
+  })
 }
 
 const photoDescriptions = [
@@ -112,7 +149,7 @@ function useImagePreload() {
     const imagePromises = photos.map(async (photo) => {
       const image = new Image()
       image.sizes = '(max-width: 767px) 100vw, 1400px'
-      image.srcset = photo.srcSet
+      image.srcset = photo.srcSet ?? ''
       image.src = photo.src
 
       try {
@@ -136,6 +173,43 @@ function useImagePreload() {
   }, [])
 
   return { isReady, failedCount }
+}
+
+function usePublicGalleryPhotos() {
+  const [publicPhotos, setPublicPhotos] = useState<GalleryPhoto[]>([])
+  const [loadFailed, setLoadFailed] = useState(false)
+
+  useEffect(() => {
+    const galleryUrl = import.meta.env.VITE_PUBLIC_GALLERY_URL
+    if (!galleryUrl) return
+
+    const controller = new AbortController()
+    const loadPhotos = async () => {
+      try {
+        const endpoint = new URL(galleryUrl)
+        if (endpoint.protocol !== 'https:') {
+          throw new Error('URL galeri publik harus menggunakan HTTPS.')
+        }
+
+        const response = await fetch(endpoint, { signal: controller.signal })
+        if (!response.ok) {
+          throw new Error(`Daftar foto publik gagal dimuat: ${response.status}`)
+        }
+
+        const payload: unknown = await response.json()
+        setPublicPhotos(parsePublicGallery(payload, endpoint.origin))
+      } catch (error) {
+        if (controller.signal.aborted) return
+        console.error('Foto tambahan dari R2 gagal dimuat.', error)
+        setLoadFailed(true)
+      }
+    }
+
+    void loadPhotos()
+    return () => controller.abort()
+  }, [])
+
+  return { publicPhotos, loadFailed }
 }
 
 function IndoorChapter() {
@@ -409,7 +483,12 @@ function GalleryStory() {
 
 export function GallerySection() {
   const { isReady, failedCount } = useImagePreload()
+  const { publicPhotos, loadFailed: publicPhotosLoadFailed } =
+    usePublicGalleryPhotos()
+  const allPhotos = [...photos, ...publicPhotos]
   const galleryRef = useRef<HTMLElement>(null)
+  const allPhotosRef = useRef(allPhotos)
+  allPhotosRef.current = allPhotos
   const audioRef = useRef<HTMLAudioElement>(null)
   const autoPlayAttemptedRef = useRef(false)
   const autoPlayBlockedRef = useRef(false)
@@ -530,18 +609,20 @@ export function GallerySection() {
       }
       if (event.key === 'ArrowRight') {
         event.preventDefault()
-        setSelected((current) =>
-          current === null ? null : (current + 1) % photos.length,
-        )
+        setSelected((current) => {
+          const photoCount = allPhotosRef.current.length
+          return current === null ? null : (current + 1) % photoCount
+        })
         return
       }
       if (event.key === 'ArrowLeft') {
         event.preventDefault()
-        setSelected((current) =>
-          current === null
+        setSelected((current) => {
+          const photoCount = allPhotosRef.current.length
+          return current === null
             ? null
-            : (current - 1 + photos.length) % photos.length,
-        )
+            : (current - 1 + photoCount) % photoCount
+        })
         return
       }
       if (event.key !== 'Tab') return
@@ -567,7 +648,7 @@ export function GallerySection() {
 
   const changePhoto = (direction: -1 | 1) => {
     setSelected((current) =>
-      current === null ? null : (current + direction + photos.length) % photos.length,
+      current === null ? null : (current + direction + allPhotos.length) % allPhotos.length,
     )
   }
 
@@ -633,6 +714,12 @@ export function GallerySection() {
         </p>
       )}
 
+      {publicPhotosLoadFailed && (
+        <p className="gallery__load-error" role="alert">
+          Foto tambahan dari penyimpanan belum bisa dimuat. Foto galeri yang sudah ada tetap tersedia.
+        </p>
+      )}
+
       <div className="gallery__all-photos">
         <button
           ref={triggerRef}
@@ -678,7 +765,7 @@ export function GallerySection() {
                 pointerStart.current = null
               }}
             >
-              <PhotoImage photo={photos[selected]} />
+              <PhotoImage photo={allPhotos[selected]} />
             </div>
             <div className="gallery__lightbox-controls">
               <button
@@ -690,7 +777,7 @@ export function GallerySection() {
                 Sebelumnya
               </button>
               <p className="gallery__lightbox-count" aria-live="polite">
-                {selected + 1} / {photos.length}
+                {selected + 1} / {allPhotos.length}
               </p>
               <button
                 ref={nextRef}

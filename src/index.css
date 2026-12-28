@@ -727,6 +727,11 @@
     -webkit-text-fill-color: currentColor;
   }
 
+  .yell__word[data-state="line"] {
+    color: var(--color-alg-gold);
+    -webkit-text-fill-color: currentColor;
+  }
+
   .yell__word[data-state="current"] {
     background-image: linear-gradient(
       to right,

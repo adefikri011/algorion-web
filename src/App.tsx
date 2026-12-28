@@ -4,6 +4,7 @@ import { ClosingSection } from './components/ClosingSection'
 import { GallerySection } from './components/GallerySection'
 import { HeroBirth } from './components/HeroBirth'
 import { BrandBadge } from './components/BrandBadge'
+import { Countdown } from './components/Countdown'
 import { ProcessSteps } from './components/ProcessSteps'
 import { SceneBoundary } from './components/SceneBoundary'
 import { YellStage } from './components/YellStage'
@@ -42,6 +43,7 @@ function App() {
         <main id="konten" className="site-main">
           <div id="panggung">
             <HeroBirth live={live} showFallback={showFallback} />
+            <Countdown />
             <ProcessSteps showFallback={showFallback} />
 
             {renderScene && (

@@ -105,6 +105,48 @@ src/
   menutup); target sentuh minimal 44 px; tidak ada scroll horizontal sejak lebar 360 px.
 - **Palet.** Biru `#215C9E`, biru tua `#03435E`, emas `#F1AF03`, putih `#FFFFFF`.
 
+## Upload foto ke Cloudflare R2
+
+Situs utama tetap di Vercel. Uploader berjalan sebagai Cloudflare Worker terpisah pada
+`upload.algorion.me`; Cloudflare Access membatasi halaman dan API upload. Worker juga
+menyediakan daftar dan URL foto publik melalui `photos.algorion.me`. Bucket R2 tetap privat,
+Worker hanya menampilkan foto yang berada di prefix `gallery/`.
+
+Sebelum deploy:
+
+1. Pastikan zona `algorion.me` aktif di Cloudflare, host `upload` dan `photos` memiliki DNS
+   record proxied, lalu buat bucket R2 `algorion-photos`.
+2. Buat aplikasi Access untuk `upload.algorion.me/*`. Pilih hanya identity provider
+   **Cloudflare** dan buat policy **Allow** dengan email pengelola tepat pada **Include**.
+   Jangan gunakan **Everyone**. `photos.algorion.me` tetap publik dan tidak perlu aplikasi
+   Access. Aplikasi Access tidak dibuat otomatis oleh kode Worker. Catat team domain sebagai
+   issuer dan audience tag aplikasi.
+3. Pastikan Wrangler terhubung ke akun Cloudflare yang memiliki bucket dan zona:
+   `npx wrangler whoami`. Jika berbeda, jalankan `npx wrangler login` dan masuk ke akun yang
+   benar. `account_id` di `wrangler.upload.jsonc` mengunci Worker ke akun bucket.
+4. Ganti `ACCESS_ISSUER` di `wrangler.upload.jsonc` dengan issuer Access, lalu deploy:
+   `npx wrangler@latest deploy --config wrangler.upload.jsonc`.
+5. Setelah deploy pertama, simpan audience tag aplikasi dan email pengelola sebagai Worker
+   secrets:
+
+   ```sh
+   npx wrangler@latest secret put ACCESS_AUD --config wrangler.upload.jsonc
+   npx wrangler@latest secret put ALLOWED_EMAIL --config wrangler.upload.jsonc
+   ```
+
+6. Di pengaturan environment Vercel, isi `VITE_PUBLIC_GALLERY_URL` dengan
+   `https://photos.algorion.me/gallery.json`, lalu deploy ulang situs utama.
+
+Access menolak semua email kecuali yang diizinkan. Worker juga memeriksa tanda tangan JWT,
+audience, issuer, masa berlaku, dan email sebelum menyajikan uploader atau menerima upload.
+Jangan menaruh Access secrets atau kredensial R2 di frontend atau repository.
+
+Uploader menerima JPG, PNG, dan WebP sampai 15 MB per foto. Deskripsi foto opsional; jika
+dikosongkan, gambar mendapat deskripsi alternatif umum "Foto galeri". Foto yang diunggah
+muncul di lightbox galeri publik; tautan fotonya memang dapat
+dibuka siapa pun. Jika DNS `algorion.me` belum dikelola Cloudflare, hostname Worker dan Access
+perlu disiapkan di Cloudflare sebelum fitur ini dapat dipakai.
+
 ## Catatan pengujian
 
 Diverifikasi dengan Chrome headless (CDP) pada lebar 360, 390, 430, dan 1440 px, DPR 2

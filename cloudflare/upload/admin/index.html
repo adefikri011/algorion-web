@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#03435e" />
+    <title>Upload foto | ALGORION IV</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <nav aria-label="Tautan situs">
+        <a href="https://www.algorion.me/">Kembali ke situs ALGORION IV</a>
+      </nav>
+    </header>
+
+    <main class="upload-page">
+      <header class="page-heading">
+        <p class="brand-label">ALGORION IV</p>
+        <h1>Upload foto</h1>
+        <p class="intro">
+          Foto yang berhasil diunggah akan tersedia di galeri publik.
+        </p>
+      </header>
+
+      <form id="upload-form" novalidate>
+        <div class="field">
+          <label for="photos">Pilih foto</label>
+          <input
+            id="photos"
+            name="photos"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            required
+          />
+          <p class="field-hint">JPG, PNG, atau WebP. Maksimal 15 MB per foto.</p>
+        </div>
+
+        <div id="photo-fields" class="photo-fields" aria-live="polite">
+          <p class="empty-selection">Pilih satu atau beberapa foto untuk mulai.</p>
+        </div>
+
+        <button id="submit-button" class="submit-button" type="submit" disabled>
+          Upload foto
+        </button>
+      </form>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <ul id="results" class="results" aria-label="Hasil upload"></ul>
+    </main>
+
+    <footer class="page-footer">
+      <p>Foto yang diunggah dapat dibuka publik.</p>
+    </footer>
+  </body>
+</html>

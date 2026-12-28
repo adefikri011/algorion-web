@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "algorion-photo-uploader",
+  "account_id": "fa121c52098f3dd10c650582f0703fff",
+  "main": "./cloudflare/upload/worker.ts",
+  "compatibility_date": "2026-12-26",
+  "workers_dev": false,
+  "routes": [
+    {
+      "pattern": "upload.algorion.me/*",
+      "zone_name": "algorion.me"
+    },
+    {
+      "pattern": "photos.algorion.me/*",
+      "zone_name": "algorion.me"
+    }
+  ],
+  "assets": {
+    "directory": "./cloudflare/upload/admin",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "r2_buckets": [
+    {
+      "binding": "PHOTOS",
+      "bucket_name": "algorion-photos"
+    }
+  ],
+  "vars": {
+    "UPLOAD_HOST": "upload.algorion.me",
+    "PHOTOS_HOST": "photos.algorion.me",
+    "ACCESS_ISSUER": "https://old-silence-888c.cloudflareaccess.com",
+    "SITE_ORIGINS": "https://www.algorion.me,https://algorion.me"
+  }
+}
