@@ -15,14 +15,13 @@ import {
 } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import {
+  GALLERY_LIGHTBOX_EVENT,
+  type GalleryLightboxPhoto,
+  type GalleryLightboxRequest,
+} from './galleryLightboxEvent'
 
-type GalleryPhoto = {
-  src: string
-  srcSet?: string
-  alt: string
-  width: number
-  height: number
-}
+type GalleryPhoto = GalleryLightboxPhoto
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -135,7 +134,13 @@ function PhotoImage({
       height={photo.height}
       loading="eager"
       decoding="async"
-      style={style}
+      style={{
+        ...style,
+        aspectRatio:
+          photo.width && photo.height
+            ? `${photo.width} / ${photo.height}`
+            : '3 / 4',
+      }}
     />
   )
 }
@@ -508,8 +513,10 @@ export function GallerySection() {
     usePublicGalleryPhotos()
   const allPhotos = [...photos, ...publicPhotos]
   const galleryRef = useRef<HTMLElement>(null)
-  const allPhotosRef = useRef(allPhotos)
-  allPhotosRef.current = allPhotos
+  const [requestedPhotos, setRequestedPhotos] =
+    useState<GalleryPhoto[] | null>(null)
+  const activePhotos = requestedPhotos ?? allPhotos
+  const allPhotosRef = useRef(activePhotos)
   const audioRef = useRef<HTMLAudioElement>(null)
   const autoPlayAttemptedRef = useRef(false)
   const autoPlayBlockedRef = useRef(false)
@@ -523,6 +530,10 @@ export function GallerySection() {
   const isOpen = selected !== null
 
   const closeLightbox = useCallback(() => setSelected(null), [])
+
+  useEffect(() => {
+    allPhotosRef.current = activePhotos
+  }, [activePhotos])
 
   const playRecapAudio = useCallback(async () => {
     const audio = audioRef.current
@@ -616,6 +627,32 @@ export function GallerySection() {
   }, [playRecapAudio])
 
   useEffect(() => {
+    const openRequestedPhoto = (event: Event) => {
+      const request = (event as CustomEvent<GalleryLightboxRequest>).detail
+      if (
+        !request ||
+        !Array.isArray(request.photos) ||
+        request.photos.length === 0 ||
+        !Number.isInteger(request.index) ||
+        request.index < 0 ||
+        request.index >= request.photos.length ||
+        !(request.opener instanceof HTMLButtonElement)
+      ) {
+        console.error('Permintaan untuk membuka foto galeri tidak valid.')
+        return
+      }
+
+      triggerRef.current = request.opener
+      setRequestedPhotos(request.photos)
+      setSelected(request.index)
+    }
+
+    document.addEventListener(GALLERY_LIGHTBOX_EVENT, openRequestedPhoto)
+    return () =>
+      document.removeEventListener(GALLERY_LIGHTBOX_EVENT, openRequestedPhoto)
+  }, [])
+
+  useEffect(() => {
     if (!isOpen) return
 
     const previousOverflow = document.body.style.overflow
@@ -669,7 +706,9 @@ export function GallerySection() {
 
   const changePhoto = (direction: -1 | 1) => {
     setSelected((current) =>
-      current === null ? null : (current + direction + allPhotos.length) % allPhotos.length,
+      current === null
+        ? null
+        : (current + direction + activePhotos.length) % activePhotos.length,
     )
   }
 
@@ -747,7 +786,10 @@ export function GallerySection() {
           className="gallery__all-button"
           type="button"
           disabled={!isReady}
-          onClick={() => setSelected(0)}
+          onClick={() => {
+            setRequestedPhotos(null)
+            setSelected(0)
+          }}
           aria-haspopup="dialog"
         >
           Lihat semua foto
@@ -786,7 +828,7 @@ export function GallerySection() {
                 pointerStart.current = null
               }}
             >
-              <PhotoImage photo={allPhotos[selected]} />
+              <PhotoImage photo={activePhotos[selected]} />
             </div>
             <div className="gallery__lightbox-controls">
               <button
@@ -798,7 +840,7 @@ export function GallerySection() {
                 Sebelumnya
               </button>
               <p className="gallery__lightbox-count" aria-live="polite">
-                {selected + 1} / {allPhotos.length}
+                {selected + 1} / {activePhotos.length}
               </p>
               <button
                 ref={nextRef}

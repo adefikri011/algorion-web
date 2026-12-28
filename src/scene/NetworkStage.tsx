@@ -538,6 +538,7 @@ function SceneContent({ onReady }: { onReady: () => void }) {
 export default function NetworkStage({ onReady, onError }: NetworkStageProps) {
   const pageVisible = usePageVisible()
   const [stageInView, setStageInView] = useState(true)
+  const [countdownInView, setCountdownInView] = useState(false)
   // Batasi DPR maksimum 1,5 agar buffer tetap ringan di layar beresolusi tinggi.
   const [dpr] = useState(() => Math.min(window.devicePixelRatio || 1, 1.5))
 
@@ -556,7 +557,34 @@ export default function NetworkStage({ onReady, onError }: NetworkStageProps) {
     return () => observer.disconnect()
   }, [])
 
-  const running = pageVisible && stageInView
+  useEffect(() => {
+    const countdown = document.querySelector('.countdown')
+    if (!countdown) return
+
+    if (typeof IntersectionObserver === 'undefined') {
+      const updateVisibility = () => {
+        const bounds = countdown.getBoundingClientRect()
+        setCountdownInView(bounds.bottom > 0 && bounds.top < window.innerHeight)
+      }
+
+      updateVisibility()
+      window.addEventListener('scroll', updateVisibility, { passive: true })
+      window.addEventListener('resize', updateVisibility)
+      return () => {
+        window.removeEventListener('scroll', updateVisibility)
+        window.removeEventListener('resize', updateVisibility)
+      }
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setCountdownInView(Boolean(entry?.isIntersecting)),
+      { threshold: 0 },
+    )
+    observer.observe(countdown)
+    return () => observer.disconnect()
+  }, [])
+
+  const running = pageVisible && stageInView && !countdownInView
 
   const handleCreated = (state: RootState) => {
     state.gl.setClearColor(0x000000, 0)
@@ -572,7 +600,11 @@ export default function NetworkStage({ onReady, onError }: NetworkStageProps) {
   }
 
   return (
-    <div className="scene-layer" aria-hidden="true">
+    <div
+      className="scene-layer"
+      aria-hidden="true"
+      style={{ visibility: countdownInView ? 'hidden' : 'visible' }}
+    >
       <Canvas
         orthographic
         flat
