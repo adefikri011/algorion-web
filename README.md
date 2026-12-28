@@ -134,8 +134,9 @@ Sebelum deploy:
    npx wrangler@latest secret put ALLOWED_EMAIL --config wrangler.upload.jsonc
    ```
 
-6. Di pengaturan environment Vercel, isi `VITE_PUBLIC_GALLERY_URL` dengan
-   `https://photos.algorion.me/gallery.json`, lalu deploy ulang situs utama.
+6. Situs utama otomatis membaca `https://photos.algorion.me/gallery.json` saat halaman
+   dibuka, dan memperbarui daftar saat tab kembali aktif atau paling lama setiap 30 detik.
+   `VITE_PUBLIC_GALLERY_URL` di Vercel hanya diperlukan jika memakai endpoint galeri lain.
 
 Access menolak semua email kecuali yang diizinkan. Worker juga memeriksa tanda tangan JWT,
 audience, issuer, masa berlaku, dan email sebelum menyajikan uploader atau menerima upload.

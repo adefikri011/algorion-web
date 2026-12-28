@@ -108,6 +108,7 @@ const photos: GalleryPhoto[] = photoDescriptions.map((alt, index) => {
   }
 })
 
+const publicGalleryDefaultUrl = 'https://photos.algorion.me/gallery.json'
 const recapAudioSource = '/everything_u_are.mp3'
 const indoorPhotos = photos.slice(0, 5)
 const outdoorPhotos = photos.slice(5, 9)
@@ -180,33 +181,53 @@ function usePublicGalleryPhotos() {
   const [loadFailed, setLoadFailed] = useState(false)
 
   useEffect(() => {
-    const galleryUrl = import.meta.env.VITE_PUBLIC_GALLERY_URL
-    if (!galleryUrl) return
-
+    const galleryUrl =
+      import.meta.env.VITE_PUBLIC_GALLERY_URL || publicGalleryDefaultUrl
     const controller = new AbortController()
+    let isLoading = false
     const loadPhotos = async () => {
+      if (isLoading) return
+      isLoading = true
+
       try {
         const endpoint = new URL(galleryUrl)
         if (endpoint.protocol !== 'https:') {
           throw new Error('URL galeri publik harus menggunakan HTTPS.')
         }
 
-        const response = await fetch(endpoint, { signal: controller.signal })
+        endpoint.searchParams.set('_', String(Date.now()))
+        const response = await fetch(endpoint, {
+          signal: controller.signal,
+          cache: 'no-store',
+        })
         if (!response.ok) {
           throw new Error(`Daftar foto publik gagal dimuat: ${response.status}`)
         }
 
         const payload: unknown = await response.json()
         setPublicPhotos(parsePublicGallery(payload, endpoint.origin))
+        setLoadFailed(false)
       } catch (error) {
         if (controller.signal.aborted) return
         console.error('Foto tambahan dari R2 gagal dimuat.', error)
         setLoadFailed(true)
+      } finally {
+        isLoading = false
       }
     }
 
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') void loadPhotos()
+    }
+
     void loadPhotos()
-    return () => controller.abort()
+    const refreshInterval = window.setInterval(refreshIfVisible, 30_000)
+    document.addEventListener('visibilitychange', refreshIfVisible)
+    return () => {
+      controller.abort()
+      window.clearInterval(refreshInterval)
+      document.removeEventListener('visibilitychange', refreshIfVisible)
+    }
   }, [])
 
   return { publicPhotos, loadFailed }
