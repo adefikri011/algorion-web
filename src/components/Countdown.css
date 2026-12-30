@@ -614,8 +614,7 @@
   text-underline-offset: 0.2em;
 }
 
-.countdown__milestone-link:focus-visible,
-.countdown__pra-frame:focus-visible {
+.countdown__milestone-link:focus-visible {
   outline: 3px solid #f1af03;
   outline-offset: 4px;
 }
@@ -662,205 +661,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.countdown__pra {
-  position: relative;
-  z-index: 1;
-  width: min(100%, 1120px);
-  margin: clamp(2.5rem, 7svh, 5rem) auto 0;
-}
-
-.countdown__pra h3 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.45rem, 3vw, 2.2rem);
-  line-height: 1.1;
-}
-
-.countdown__pra-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.countdown__pra-arrows {
-  display: none;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.countdown__pra-arrow {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.42);
-  border-radius: 3px;
-  background: transparent;
-  color: #ffffff;
-  cursor: pointer;
-}
-
-.countdown__pra-arrow:hover:not(:disabled),
-.countdown__pra-arrow:active:not(:disabled) {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.countdown__pra-arrow:focus-visible {
-  outline: 3px solid #f1af03;
-  outline-offset: 3px;
-}
-
-.countdown__pra-arrow:disabled {
-  cursor: not-allowed;
-  opacity: 0.38;
-}
-
-.countdown__pra-arrow svg {
-  width: 1.2rem;
-  height: 1.2rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
-}
-
-.countdown__pra-rail {
-  --pra-bleed: max(calc((100vw - 1120px) / 2), var(--pad-x, 1rem));
-  position: relative;
-  width: calc(100% + var(--pra-bleed) + var(--pra-bleed));
-  min-width: 0;
-  margin: 1rem calc(0px - var(--pra-bleed)) 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-padding-inline: var(--pra-bleed);
-  scroll-snap-type: x mandatory;
-  touch-action: pan-x pan-y;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    #000 var(--pra-bleed),
-    #000 calc(100% - var(--pra-bleed)),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    #000 var(--pra-bleed),
-    #000 calc(100% - var(--pra-bleed)),
-    transparent 100%
-  );
-}
-
-.countdown__pra-rail::-webkit-scrollbar {
-  display: none;
-}
-
-.countdown__pra-rail:focus-visible {
-  outline: 3px solid #f1af03;
-  outline-offset: 4px;
-}
-
-.countdown__pra-rail.is-dragging {
-  cursor: grabbing;
-  scroll-snap-type: none;
-  scroll-behavior: auto;
-}
-
-.countdown__pra-prints {
-  position: relative;
-  display: flex;
-  width: max-content;
-  min-width: 100%;
-  align-items: flex-start;
-  gap: clamp(1rem, 2vw, 1.75rem);
-  padding: 3rem var(--pra-bleed) 2rem;
-  perspective: 1000px;
-}
-
-.countdown__pra-rope {
-  position: absolute;
-  z-index: 0;
-  top: 0;
-  inset-inline: 0;
-  width: 100%;
-  height: 4rem;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.countdown__pra-rope path {
-  fill: none;
-  stroke: #f1af03;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-
-.countdown__pra-frame {
-  position: relative;
-  z-index: 1;
-  display: block;
-  flex: 0 0 auto;
-  width: max-content;
-  min-width: 44px;
-  min-height: 44px;
-  margin-top: calc(var(--pra-rope-y, 0.8rem) - 3rem - 0.225rem);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #03435e;
-  cursor: pointer;
-  scroll-snap-align: start;
-  transform-origin: top center;
-  user-select: none;
-  -webkit-user-drag: none;
-}
-
-.countdown__pra-frame:hover .countdown__pra-print {
-  box-shadow: 0 9px 18px rgba(0, 0, 0, 0.32);
-}
-
-.countdown__pra-frame:active .countdown__pra-print {
-  opacity: 0.82;
-}
-
-.countdown__pra-clip {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 50%;
-  width: 0.9rem;
-  height: 0.45rem;
-  border: 1px solid #b47e00;
-  border-radius: 2px;
-  background: #f1af03;
-  transform: translateX(-50%);
-}
-
-.countdown__pra-print {
-  display: block;
-  width: max-content;
-  height: clamp(10rem, 24vw, 18rem);
-  box-sizing: border-box;
-  margin-top: 0.3rem;
-  padding: 0.35rem 0.35rem 0.55rem;
-  background: #ffffff;
-  box-shadow: 0 5px 13px rgba(0, 0, 0, 0.24);
-  transition: box-shadow 160ms ease, opacity 160ms ease;
-}
-
-.countdown__pra-print img {
-  display: block;
-  width: auto;
-  height: 100%;
-  max-width: none;
-  object-fit: contain;
-  object-position: center;
-}
-
 .countdown.is-paused .countdown__peak-wash,
 .countdown.is-paused .countdown__stars,
 .countdown.is-paused .countdown__horizon,
@@ -869,8 +669,7 @@
 .countdown.is-paused .countdown__stars-scroll,
 .countdown.is-paused .countdown__card-scroll,
 .countdown.is-paused .countdown__card-layer,
-.countdown.is-paused .countdown__board-flip,
-.countdown.is-paused .countdown__pra-print {
+.countdown.is-paused .countdown__board-flip {
   transition: none;
 }
 
@@ -881,6 +680,10 @@
 .countdown.is-paused .countdown__particles,
 .countdown.is-paused .countdown__particle {
   animation-play-state: paused;
+}
+
+.countdown.is-paused .clothesline--rail .clothesline__print {
+  transition: none;
 }
 
 @keyframes countdown-flap-top {
@@ -1019,12 +822,6 @@
 
 }
 
-@media (min-width: 1024px) {
-  .countdown__pra-arrows {
-    display: flex;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .countdown__peak-wash,
   .countdown__stars,
@@ -1072,7 +869,4 @@
     display: none;
   }
 
-  .countdown__pra-print {
-    transition: none;
-  }
 }

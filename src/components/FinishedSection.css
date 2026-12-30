@@ -104,115 +104,9 @@
 }
 
 .finished__state--error button:focus-visible,
-.finished__wall-trigger:focus-visible,
-.finished__hero-trigger:focus-visible,
 .finished__lightbox button:focus-visible {
   outline: 3px solid #f1af03;
   outline-offset: 4px;
-}
-
-.finished__hero {
-  width: min(100% - 2 * var(--pad-x), 1120px);
-  margin: clamp(2.25rem, 6vw, 4.5rem) auto 0;
-  padding: 8px;
-  background: #ffffff;
-}
-
-.finished__hero-trigger,
-.finished__wall-trigger {
-  position: relative;
-  display: block;
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0;
-  overflow: clip;
-  border: 0;
-  background: #ffffff;
-  cursor: pointer;
-}
-
-.finished__hero-trigger img,
-.finished__wall-trigger img {
-  display: block;
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-  transition: transform 500ms ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .finished__hero-trigger:hover img,
-  .finished__wall-trigger:hover img {
-    transform: scale(1.03);
-  }
-}
-
-.finished__hero-trigger:active img {
-  transform: scale(0.98);
-}
-
-.finished__wall {
-  display: grid;
-  width: min(100% - 2 * var(--pad-x), 1120px);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 12px;
-  margin: clamp(2rem, 5vw, 3.5rem) auto 0;
-}
-
-.finished__wall-column {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.finished__wall-item {
-  min-width: 0;
-  margin: 0;
-  padding: 6px;
-  background: #ffffff;
-  opacity: 0;
-  transform: translateY(40px);
-  transition:
-    opacity 800ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
-  transition-delay: var(--column-delay);
-}
-
-.finished__wall-item.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.finished__wall-trigger {
-  height: auto;
-}
-
-.finished__wall-trigger:active img {
-  transform: scale(0.98);
-}
-
-.finished__play {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: grid;
-  width: 56px;
-  height: 56px;
-  place-items: center;
-  border: 1px solid #f1af03;
-  border-radius: 50%;
-  background: #f1af03;
-  color: #03435e;
-  transform: translate(-50%, -50%);
-}
-
-.finished__play svg {
-  width: 24px;
-  height: 24px;
-  fill: currentColor;
 }
 
 .finished__lightbox {
@@ -354,39 +248,10 @@
   }
 }
 
-@media (min-width: 1024px) {
-  .finished__wall {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
-  }
-
-  .finished__wall-column {
-    gap: 20px;
-  }
-
-  /* Lifts the center column above its flanking photos to vary the wall's rhythm. */
-  .finished__wall-column:nth-child(2) {
-    transform: translateY(-40px);
-  }
-}
-
 @media (max-width: 500px) {
   .finished__intro {
     padding-right: max(1rem, env(safe-area-inset-right));
     padding-left: max(1rem, env(safe-area-inset-left));
-  }
-
-  .finished__hero,
-  .finished__wall {
-    width: calc(100% - 2rem);
-  }
-
-  .finished__hero {
-    padding: 6px;
-  }
-
-  .finished__wall-item {
-    padding: 6px;
   }
 }
 
@@ -394,10 +259,7 @@
   .finished__title-line,
   .finished__rule,
   .finished__date,
-  .finished__lightbox,
-  .finished__wall-item,
-  .finished__hero-trigger img,
-  .finished__wall-trigger img {
+  .finished__lightbox {
     animation: none !important;
     transition: none !important;
   }
@@ -413,8 +275,4 @@
     transform: none;
   }
 
-  .finished__wall-item {
-    opacity: 1;
-    transform: none;
-  }
 }

@@ -14,11 +14,11 @@ import {
   useTransform,
   type MotionValue,
 } from 'motion/react'
+import type { GalleryLightboxPhoto } from './galleryLightboxEvent'
 import {
-  GALLERY_LIGHTBOX_EVENT,
-  type GalleryLightboxPhoto,
-  type GalleryLightboxRequest,
-} from './galleryLightboxEvent'
+  ClotheslineGallery,
+  type ClotheslineMedia,
+} from './ClotheslineGallery'
 import { FinishedSection } from './FinishedSection'
 import './Countdown.css'
 
@@ -78,10 +78,14 @@ function interleavePraPhotos(photos: GalleryLightboxPhoto[]) {
   })
 }
 
-const praPhotos = interleavePraPhotos(sortedPraPhotos).map((photo, index) => ({
-  ...photo,
-  alt: `Foto Pra HAKRAB ${index + 1}`,
-}))
+const praPhotos: ClotheslineMedia[] = interleavePraPhotos(sortedPraPhotos).map(
+  (photo, index) => ({
+    ...photo,
+    id: photo.src,
+    type: 'photo',
+    alt: `Foto Pra HAKRAB ${index + 1}`,
+  }),
+)
 
 type FlipDigitProps = {
   value: string
@@ -292,57 +296,6 @@ function ScrollCardUnit({
   )
 }
 
-function PraPhotoFrame({
-  photo,
-  index,
-  progress,
-  reducedMotion,
-}: {
-  photo: GalleryLightboxPhoto
-  index: number
-  progress: MotionValue<number>
-  reducedMotion: boolean
-}) {
-  const direction = index === 0 ? 0 : index % 2 === 0 ? 1 : -1
-  const rotation = useTransform(
-    progress,
-    [0, 0.5, 1],
-    [direction * 2, direction * 3, direction * 2],
-  )
-
-  return (
-    <motion.button
-      className="countdown__pra-frame"
-      type="button"
-      aria-haspopup="dialog"
-      style={{ rotate: reducedMotion ? `${direction * 2}deg` : rotation }}
-      onClick={(event) => {
-        const request: GalleryLightboxRequest = {
-          photos: praPhotos,
-          index,
-          opener: event.currentTarget,
-        }
-        document.dispatchEvent(
-          new CustomEvent(GALLERY_LIGHTBOX_EVENT, { detail: request }),
-        )
-      }}
-    >
-      <span className="countdown__pra-clip" aria-hidden="true" />
-      <span className="countdown__pra-print">
-        <img
-          src={photo.src}
-          alt={photo.alt}
-          width={photo.width}
-          height={photo.height}
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-        />
-      </span>
-    </motion.button>
-  )
-}
-
 type ParallaxLayer = 'stars' | 'horizon' | 'cards'
 
 function setParallaxOffset(
@@ -378,30 +331,12 @@ export function Countdown() {
       new URLSearchParams(window.location.search).has('tes-nol'),
   )
   const sectionRef = useRef<HTMLElement>(null)
-  const praSectionRef = useRef<HTMLElement>(null)
-  const praRailRef = useRef<HTMLDivElement>(null)
-  const praPrintsRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<HTMLDivElement>(null)
   const isInViewRef = useRef(typeof IntersectionObserver === 'undefined')
   const hasCelebratedRef = useRef(false)
-  const praDragRef = useRef<{
-    pointerId: number
-    startX: number
-    startScrollLeft: number
-    moved: boolean
-  } | null>(null)
-  const suppressPraClickRef = useRef(false)
-  const [praArrowState, setPraArrowState] = useState({
-    canScrollLeft: false,
-    canScrollRight: false,
-  })
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ['start end', 'start start'],
-  })
-  const { scrollYProgress: praScrollProgress } = useScroll({
-    target: praSectionRef,
-    offset: ['start end', 'end start'],
   })
   const starsOpacity = useTransform(scrollYProgress, [0, 0.18], [0, 1])
   const starsY = useTransform(scrollYProgress, [0, 1], [12, -8])
@@ -409,129 +344,6 @@ export function Countdown() {
   const horizonY = useTransform(scrollYProgress, [0, 1], [18, -12])
   const sunRiseY = useTransform(scrollYProgress, [0.12, 0.42], [64, 0])
   const cardsY = useTransform(scrollYProgress, [0, 1], [18, -10])
-
-  const updatePraArrowState = useCallback(() => {
-    const rail = praRailRef.current
-    if (!rail) return
-
-    const maxScroll = rail.scrollWidth - rail.clientWidth
-    const next = {
-      canScrollLeft: rail.scrollLeft > 1,
-      canScrollRight: rail.scrollLeft < maxScroll - 1,
-    }
-
-    setPraArrowState((current) =>
-      current.canScrollLeft === next.canScrollLeft &&
-      current.canScrollRight === next.canScrollRight
-        ? current
-        : next,
-    )
-  }, [])
-
-  const updatePraRope = useCallback(() => {
-    const prints = praPrintsRef.current
-    const rope = prints?.querySelector<SVGSVGElement>('.countdown__pra-rope')
-    if (!prints || !rope) return
-
-    const printsBounds = prints.getBoundingClientRect()
-    const ropeHeight = rope.getBoundingClientRect().height
-    if (!printsBounds.width || !ropeHeight) return
-
-    for (const frame of prints.querySelectorAll<HTMLButtonElement>(
-      '.countdown__pra-frame',
-    )) {
-      const bounds = frame.getBoundingClientRect()
-      const center = bounds.left + bounds.width / 2 - printsBounds.left
-      const progress = Math.max(0, Math.min(1, center / printsBounds.width))
-      const ropeY = ((20 + 216 * progress * (1 - progress)) / 100) * ropeHeight
-      frame.style.setProperty('--pra-rope-y', `${ropeY}px`)
-    }
-  }, [])
-
-  const scrollPraRail = (direction: -1 | 1) => {
-    const rail = praRailRef.current
-    if (!rail) return
-
-    rail.scrollBy({
-      left: direction * Math.max(180, rail.clientWidth * 0.72),
-      behavior: reducedMotion ? 'auto' : 'smooth',
-    })
-  }
-
-  useEffect(() => {
-    const rail = praRailRef.current
-    const prints = praPrintsRef.current
-    if (!rail || !prints) return
-
-    const updateGalleryLayout = () => {
-      updatePraArrowState()
-      updatePraRope()
-    }
-    const resizeObserver =
-      typeof ResizeObserver === 'undefined'
-        ? null
-        : new ResizeObserver(updateGalleryLayout)
-    const images = Array.from(prints.querySelectorAll('img'))
-
-    resizeObserver?.observe(rail)
-    resizeObserver?.observe(prints)
-    images.forEach((image) => {
-      image.addEventListener('load', updateGalleryLayout)
-      resizeObserver?.observe(image)
-    })
-    rail.addEventListener('scroll', updatePraArrowState, { passive: true })
-    window.addEventListener('resize', updateGalleryLayout)
-    updateGalleryLayout()
-
-    return () => {
-      resizeObserver?.disconnect()
-      images.forEach((image) => {
-        image.removeEventListener('load', updateGalleryLayout)
-      })
-      rail.removeEventListener('scroll', updatePraArrowState)
-      window.removeEventListener('resize', updateGalleryLayout)
-    }
-  }, [updatePraArrowState, updatePraRope])
-
-  useEffect(() => {
-    const onPointerMove = (event: PointerEvent) => {
-      const drag = praDragRef.current
-      const rail = praRailRef.current
-      if (!drag || !rail || event.pointerId !== drag.pointerId) return
-
-      const delta = event.clientX - drag.startX
-      if (!drag.moved && Math.abs(delta) < 5) return
-
-      drag.moved = true
-      rail.classList.add('is-dragging')
-      rail.scrollLeft = drag.startScrollLeft - delta
-      event.preventDefault()
-    }
-
-    const onPointerEnd = (event: PointerEvent) => {
-      const drag = praDragRef.current
-      if (!drag || event.pointerId !== drag.pointerId) return
-
-      praDragRef.current = null
-      praRailRef.current?.classList.remove('is-dragging')
-      if (drag.moved) {
-        suppressPraClickRef.current = true
-        window.setTimeout(() => {
-          suppressPraClickRef.current = false
-        }, 0)
-      }
-    }
-
-    window.addEventListener('pointermove', onPointerMove, { passive: false })
-    window.addEventListener('pointerup', onPointerEnd)
-    window.addEventListener('pointercancel', onPointerEnd)
-
-    return () => {
-      window.removeEventListener('pointermove', onPointerMove)
-      window.removeEventListener('pointerup', onPointerEnd)
-      window.removeEventListener('pointercancel', onPointerEnd)
-    }
-  }, [])
 
   useEffect(() => {
     if (!isInView || !pageVisible) return
@@ -878,91 +690,14 @@ export function Countdown() {
         </>
       )}
       {praPhotos.length > 0 && (
-        <section
-          className="countdown__pra"
+        <ClotheslineGallery
           id="pra-hakrab"
-          aria-labelledby="countdown-pra-title"
-          ref={praSectionRef}
-        >
-          <div className="countdown__pra-heading">
-            <h3 id="countdown-pra-title">Pra HAKRAB, 28 Desember</h3>
-            <div className="countdown__pra-arrows">
-              <button
-                className="countdown__pra-arrow"
-                type="button"
-                aria-label="Geser foto ke kiri"
-                disabled={!praArrowState.canScrollLeft}
-                onClick={() => scrollPraRail(-1)}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m15 18-6-6 6-6" />
-                </svg>
-              </button>
-              <button
-                className="countdown__pra-arrow"
-                type="button"
-                aria-label="Geser foto ke kanan"
-                disabled={!praArrowState.canScrollRight}
-                onClick={() => scrollPraRail(1)}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </button>
-            </div>
-          </div>
-          <div
-            className="countdown__pra-rail"
-            ref={praRailRef}
-            role="region"
-            aria-label="Foto Pra HAKRAB"
-            tabIndex={0}
-            onPointerDown={(event) => {
-              if (event.pointerType !== 'mouse' || event.button !== 0) return
-              praDragRef.current = {
-                pointerId: event.pointerId,
-                startX: event.clientX,
-                startScrollLeft: event.currentTarget.scrollLeft,
-                moved: false,
-              }
-            }}
-            onClickCapture={(event) => {
-              if (!suppressPraClickRef.current) return
-              suppressPraClickRef.current = false
-              event.preventDefault()
-              event.stopPropagation()
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowLeft') {
-                event.preventDefault()
-                scrollPraRail(-1)
-              } else if (event.key === 'ArrowRight') {
-                event.preventDefault()
-                scrollPraRail(1)
-              }
-            }}
-          >
-            <div className="countdown__pra-prints" ref={praPrintsRef}>
-              <svg
-                className="countdown__pra-rope"
-                viewBox="0 0 1000 100"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <path d="M0 20C250 92 750 92 1000 20" />
-              </svg>
-              {praPhotos.map((photo, index) => (
-                <PraPhotoFrame
-                  key={photo.src}
-                  photo={photo}
-                  index={index}
-                  progress={praScrollProgress}
-                  reducedMotion={reducedMotion}
-                />
-              ))}
-            </div>
-          </div>
-        </section>
+          title="Pra HAKRAB, 28 Desember"
+          ariaLabel="Foto Pra HAKRAB"
+          media={praPhotos}
+          mode="rail"
+          reducedMotion={reducedMotion}
+        />
       )}
     </section>
   )

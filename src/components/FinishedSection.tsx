@@ -1,26 +1,21 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, useScroll, useTransform } from 'motion/react'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import {
+  ClotheslineGallery,
+  type ClotheslineMedia,
+} from './ClotheslineGallery'
 import './FinishedSection.css'
 
-type PuncakMedia = {
-  id: string
-  type: 'photo' | 'video'
-  src: string
-  poster?: string
-  srcSet?: string
-  alt: string
-  width: number
-  height: number
-}
+type PuncakMedia = ClotheslineMedia & { width: number; height: number }
 
 const publicPuncakUrl = 'https://photos.algorion.me/puncak.json'
 
@@ -113,116 +108,22 @@ function usePuncakMedia() {
   return { media, loading, error, retry: loadMedia }
 }
 
-function useWideWall() {
-  const [wide, setWide] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches,
-  )
-
-  useEffect(() => {
-    const query = window.matchMedia('(min-width: 1024px)')
-    const update = () => setWide(query.matches)
-    query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
-  }, [])
-
-  return wide
-}
-
-function RevealPhoto({
-  media,
-  column,
-  onOpen,
-}: {
-  media: PuncakMedia
-  column: number
-  onOpen: (media: PuncakMedia, opener: HTMLButtonElement) => void
-}) {
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const [visible, setVisible] = useState(
-    () => typeof IntersectionObserver === 'undefined',
-  )
-
-  useEffect(() => {
-    const button = buttonRef.current
-    if (!button) return
-    if (!('IntersectionObserver' in window) || visible) return
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return
-        setVisible(true)
-        observer.disconnect()
-      },
-      { threshold: 0.15 },
-    )
-    observer.observe(button)
-    return () => observer.disconnect()
-  }, [visible])
-
-  return (
-    <figure
-      className={`finished__wall-item${visible ? ' is-visible' : ''}`}
-      style={{ '--column-delay': `${column * 90}ms` } as CSSProperties}
-    >
-      <button
-        ref={buttonRef}
-        className="finished__wall-trigger"
-        type="button"
-        aria-label={media.type === 'video' ? 'Putar video dokumentasi Puncak HAKRAB' : media.alt}
-        aria-haspopup="dialog"
-        onClick={(event) => onOpen(media, event.currentTarget)}
-      >
-        {media.type === 'video' ? (
-          <>
-            <img
-              src={media.poster}
-              alt=""
-              width={media.width}
-              height={media.height}
-              loading="lazy"
-              decoding="async"
-            />
-            <span className="finished__play" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <path d="M8 5.5v13l10-6.5z" />
-              </svg>
-            </span>
-          </>
-        ) : (
-          <img
-            src={media.src}
-            srcSet={media.srcSet}
-            sizes="(max-width: 767px) 50vw, (max-width: 1023px) 50vw, 33vw"
-            alt={media.alt}
-            width={media.width}
-            height={media.height}
-            loading="lazy"
-            decoding="async"
-          />
-        )}
-      </button>
-    </figure>
-  )
-}
-
-function buildWall(media: PuncakMedia[], firstPhoto: PuncakMedia | undefined) {
-  const remainingPhotos = media.filter(
-    (item) => item.type === 'photo' && item.id !== firstPhoto?.id,
-  )
+function buildRailMedia(media: PuncakMedia[]) {
+  const photos = media.filter((item) => item.type === 'photo')
   const videos = media.filter((item) => item.type === 'video')
-  const wall: PuncakMedia[] = []
+  const railMedia: PuncakMedia[] = []
   let videoIndex = 0
 
-  remainingPhotos.forEach((photo, index) => {
-    wall.push(photo)
-    const totalPhotosShown = index + (firstPhoto ? 2 : 1)
+  photos.forEach((photo, index) => {
+    railMedia.push(photo)
+    const totalPhotosShown = index + 1
     if (totalPhotosShown % 3 === 0 && videos[videoIndex]) {
-      wall.push(videos[videoIndex])
+      railMedia.push(videos[videoIndex])
       videoIndex += 1
     }
   })
-  wall.push(...videos.slice(videoIndex))
-  return wall
+  railMedia.push(...videos.slice(videoIndex))
+  return railMedia
 }
 
 function PuncakLightbox({
@@ -391,42 +292,19 @@ function PuncakLightbox({
 
 export function FinishedSection() {
   const reducedMotion = usePrefersReducedMotion()
-  const wideWall = useWideWall()
   const introRef = useRef<HTMLElement>(null)
-  const heroRef = useRef<HTMLElement>(null)
   const [lightbox, setLightbox] = useState<{
     media: PuncakMedia[]
     index: number
   } | null>(null)
   const { media, loading, error, retry } = usePuncakMedia()
+  const railMedia = useMemo(() => buildRailMedia(media), [media])
   const { scrollYProgress: introProgress } = useScroll({
     target: introRef,
     offset: ['start start', 'end start'],
   })
-  const { scrollYProgress: heroProgress } = useScroll({
-    target: heroRef,
-    offset: ['start 90%', 'start 35%'],
-  })
   const titleY = useTransform(introProgress, [0, 1], [0, -72])
   const titleOpacity = useTransform(introProgress, [0, 1], [1, 0.3])
-  const imageScale = useTransform(heroProgress, [0, 1], [1.12, 1])
-  const imageClip = useTransform(heroProgress, [0, 1], ['inset(12%)', 'inset(0%)'])
-  const firstPhoto = media.find((item) => item.type === 'photo')
-  const wall = buildWall(media, firstPhoto)
-  const columns = Array.from({ length: wideWall ? 3 : 2 }, () => [] as PuncakMedia[])
-  wall.forEach((item, index) => columns[index % columns.length]?.push(item))
-
-  const openMedia = (item: PuncakMedia, opener: HTMLButtonElement) => {
-    const inSetIndex = wall.indexOf(item)
-    setLightbox({
-      media: [firstPhoto, ...wall].filter(
-        (photo): photo is PuncakMedia => photo !== undefined,
-      ),
-      index: inSetIndex + (firstPhoto ? 1 : 0),
-    })
-    opener.blur()
-    opener.focus()
-  }
 
   return (
     <section className="finished" aria-label="Penutup HAKRAB 2026">
@@ -471,51 +349,16 @@ export function FinishedSection() {
         <p className="finished__state">Dokumentasi menyusul.</p>
       )}
 
-      {!loading && !error && firstPhoto && (
-        <figure className="finished__hero" ref={heroRef}>
-          <motion.button
-            className="finished__hero-trigger"
-            type="button"
-            aria-label={firstPhoto.alt}
-            aria-haspopup="dialog"
-            style={
-              reducedMotion
-                ? undefined
-                : { clipPath: imageClip, scale: imageScale }
-            }
-            onClick={(event) => openMedia(firstPhoto, event.currentTarget)}
-          >
-            <img
-              src={firstPhoto.src}
-              srcSet={firstPhoto.srcSet}
-              sizes="(max-width: 1120px) 100vw, 1120px"
-              alt={firstPhoto.alt}
-              width={firstPhoto.width}
-              height={firstPhoto.height}
-              fetchPriority="high"
-              decoding="async"
-            />
-          </motion.button>
-        </figure>
-      )}
-
-      {!loading && !error && wall.length > 0 && (
-        <section className="finished__wall" aria-label="Dinding dokumentasi">
-          {columns.map((column, columnIndex) => (
-            <div className="finished__wall-column" key={columnIndex}>
-              {column.map((item) => (
-                <RevealPhoto
-                  key={item.id}
-                  media={item}
-                  column={columnIndex}
-                  onOpen={(selectedMedia, opener) =>
-                    openMedia(selectedMedia, opener)
-                  }
-                />
-              ))}
-              </div>
-          ))}
-        </section>
+      {!loading && !error && railMedia.length > 0 && (
+        <ClotheslineGallery
+          id="puncak-hakrab"
+          title="Puncak HAKRAB, 29 Desember"
+          ariaLabel="Dokumentasi Puncak HAKRAB"
+          media={railMedia}
+          mode="scroll"
+          reducedMotion={reducedMotion}
+          onVideoSelect={(index) => setLightbox({ media: railMedia, index })}
+        />
       )}
 
       {lightbox && (

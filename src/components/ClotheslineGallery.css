@@ -1,0 +1,408 @@
+.clothesline--rail {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 1120px);
+  margin: clamp(2.5rem, 7svh, 5rem) auto 0;
+}
+
+.clothesline__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.clothesline__heading h3,
+.clothesline__scroll-heading h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 3vw, 2.2rem);
+  line-height: 1.1;
+}
+
+.clothesline__arrows {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.clothesline__arrow {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 42%);
+  border-radius: 3px;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.clothesline__arrow:hover:not(:disabled),
+.clothesline__arrow:active:not(:disabled) {
+  background: rgb(255 255 255 / 12%);
+}
+
+.clothesline__arrow:focus-visible,
+.clothesline__view:focus-visible,
+.clothesline__frame:focus-visible {
+  outline: 3px solid #f1af03;
+  outline-offset: 3px;
+}
+
+.clothesline__arrow:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
+}
+
+.clothesline__arrow svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.clothesline__view {
+  position: relative;
+  min-width: 0;
+  touch-action: pan-x pan-y;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.clothesline__view--rail {
+  --clothesline-bleed: max(
+    calc((100vw - 1120px) / 2),
+    var(--pad-x, 1rem)
+  );
+  width: calc(100% + var(--clothesline-bleed) + var(--clothesline-bleed));
+  margin: 1rem calc(0px - var(--clothesline-bleed)) 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--clothesline-bleed);
+  scroll-snap-type: x mandatory;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--clothesline-bleed),
+    #000 calc(100% - var(--clothesline-bleed)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--clothesline-bleed),
+    #000 calc(100% - var(--clothesline-bleed)),
+    transparent 100%
+  );
+}
+
+.clothesline__view::-webkit-scrollbar {
+  display: none;
+}
+
+.clothesline__view.is-dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+}
+
+.clothesline__prints {
+  position: relative;
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  align-items: flex-start;
+  gap: clamp(1rem, 2vw, 1.75rem);
+  padding: 3rem var(--clothesline-bleed, 0px) 2rem;
+  perspective: 1000px;
+}
+
+.clothesline__rope {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  inset-inline: 0;
+  width: 100%;
+  height: 4rem;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.clothesline__rope path {
+  fill: none;
+  stroke: #f1af03;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.clothesline__frame {
+  position: relative;
+  z-index: 1;
+  display: block;
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: 44px;
+  min-height: 44px;
+  margin-top: calc(var(--clothesline-rope-y, 0.8rem) - 3rem - 0.225rem);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #03435e;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transform-origin: top center;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.clothesline__frame:hover .clothesline__print {
+  box-shadow: 0 9px 18px rgb(0 0 0 / 32%);
+}
+
+.clothesline__frame:active .clothesline__print {
+  opacity: 0.82;
+}
+
+.clothesline__clip {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 50%;
+  width: 0.9rem;
+  height: 0.45rem;
+  border: 1px solid #b47e00;
+  border-radius: 2px;
+  background: #f1af03;
+  transform: translateX(-50%);
+}
+
+.clothesline__print {
+  position: relative;
+  display: block;
+  width: max-content;
+  height: clamp(10rem, 24vw, 18rem);
+  box-sizing: border-box;
+  margin-top: 0.3rem;
+  padding: 0.35rem 0.35rem 0.55rem;
+  background: #ffffff;
+  box-shadow: 0 5px 13px rgb(0 0 0 / 24%);
+  transition: box-shadow 160ms ease, opacity 160ms ease;
+}
+
+.clothesline__print img {
+  display: block;
+  width: auto;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center;
+  transition: transform 500ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .clothesline__frame:hover .clothesline__print img {
+    transform: scale(1.03);
+  }
+}
+
+.clothesline__frame:active .clothesline__print img {
+  transform: scale(0.98);
+}
+
+.clothesline__play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border: 1px solid #f1af03;
+  border-radius: 50%;
+  background: #f1af03;
+  color: #03435e;
+  transform: translate(-50%, -50%);
+}
+
+.clothesline__play svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.clothesline--scroll {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+}
+
+.clothesline__stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  height: 100svh;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(0.75rem, 2svh, 1.25rem);
+  padding-block: clamp(1rem, 2.5svh, 1.5rem);
+  overflow: hidden;
+}
+
+.clothesline__scroll-heading {
+  width: min(100% - 2 * var(--pad-x, 1rem), 1120px);
+  margin-inline: auto;
+}
+
+.clothesline__view--scroll {
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+  overflow: hidden;
+  touch-action: pan-y;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 max(1rem, var(--pad-x, 1rem)),
+    #000 calc(100% - max(1rem, var(--pad-x, 1rem))),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 max(1rem, var(--pad-x, 1rem)),
+    #000 calc(100% - max(1rem, var(--pad-x, 1rem))),
+    transparent 100%
+  );
+}
+
+.clothesline__prints--scroll {
+  height: 100%;
+  min-height: 0;
+  padding-inline: max(1rem, var(--pad-x, 1rem));
+}
+
+.clothesline--scroll .clothesline__print {
+  height: 60svh;
+  max-width: 86vw;
+}
+
+.clothesline--scroll .clothesline__print img {
+  max-width: calc(86vw - 0.7rem);
+}
+
+.clothesline__progress {
+  display: grid;
+  width: min(100% - 2 * var(--pad-x, 1rem), 1120px);
+  justify-items: end;
+  gap: 0.45rem;
+  margin-inline: auto;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.clothesline__progress-track {
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+  background: rgb(241 175 3 / 28%);
+}
+
+.clothesline__progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #f1af03;
+  transform-origin: left center;
+}
+
+.clothesline--scroll.is-reduced-motion {
+  height: auto !important;
+}
+
+.clothesline--scroll.is-reduced-motion .clothesline__stage {
+  position: static;
+  display: block;
+  height: auto;
+  padding-block: 0;
+  overflow: visible;
+}
+
+.clothesline--scroll.is-reduced-motion .clothesline__scroll-heading {
+  margin-bottom: 1rem;
+}
+
+.clothesline--scroll.is-reduced-motion .clothesline__view--scroll {
+  --clothesline-bleed: max(
+    calc((100vw - 1120px) / 2),
+    var(--pad-x, 1rem)
+  );
+  width: calc(100% + var(--clothesline-bleed) + var(--clothesline-bleed));
+  margin-inline: calc(0px - var(--clothesline-bleed));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--clothesline-bleed);
+  scroll-snap-type: x mandatory;
+  touch-action: pan-x pan-y;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--clothesline-bleed),
+    #000 calc(100% - var(--clothesline-bleed)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--clothesline-bleed),
+    #000 calc(100% - var(--clothesline-bleed)),
+    transparent 100%
+  );
+}
+
+.clothesline--scroll.is-reduced-motion .clothesline__prints--scroll {
+  width: max-content;
+  min-width: 100%;
+  height: auto;
+  padding: 3rem var(--clothesline-bleed) 2rem;
+}
+
+.clothesline--scroll.is-reduced-motion .clothesline__print {
+  height: 52svh;
+}
+
+.clothesline--scroll.is-reduced-motion .clothesline__print img {
+  max-width: calc(86vw - 0.7rem);
+}
+
+.clothesline--scroll.is-reduced-motion .clothesline__progress {
+  margin-top: 1rem;
+  margin-bottom: 2rem;
+}
+
+@media (min-width: 1024px) {
+  .clothesline__arrows {
+    display: flex;
+  }
+}
+
+@media (max-width: 699px) {
+  .clothesline--scroll:not(.is-reduced-motion) .clothesline__print {
+    height: 52svh;
+  }
+
+  .clothesline--scroll:not(.is-reduced-motion) .clothesline__print img {
+    max-width: calc(86vw - 0.7rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clothesline__print {
+    transition: none;
+  }
+
+  .clothesline__print img {
+    transition: none;
+  }
+}
