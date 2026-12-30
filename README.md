@@ -79,16 +79,36 @@ src/
     YellStage.tsx         Pemutar audio + lirik bertimestamp (virtual:lirik)
     CinemaSection.tsx     Tombol putar video, lalu iframe Drive
     ClosingSection.tsx    Penutup dan tautan Instagram
+    Countdown.tsx         Banner HAKRAB selesai + CTA "Lihat Recap"
+    RecapExperience.tsx   Overlay full-screen recap ala Spotify Wrapped
+    RecapExperience.css   Gaya slide, tema, motion, dan responsif recap
     StaticFallback.tsx    Diagram SVG statis untuk reduced-motion / tanpa WebGL
     SceneBoundary.tsx     Error boundary scene 3D
   scene/
     NetworkStage.tsx      Satu-satunya <Canvas> WebGL; shader jaringan; DPR <= 1,5
     networkGeometry.ts    Generator titik dan edge untuk fase morph
   hooks/usePrefersReducedMotion.ts
+  hooks/usePuncakMedia.ts Memuat dokumentasi Puncak dari R2 (proxy Vite saat dev)
   index.css               Tema Tailwind (@theme), komponen, keyframes, reduced-motion
   config/site.ts          URL Instagram, ID Drive, jargon, kata kunci
   data/content.ts         Isi tiga langkah jargon
+  data/recapStory.ts      Penyusun slide recap dari foto Pra + media Puncak
+  data/praPhotos.ts       Inventaris foto Pra HAKRAB
+  types/media.ts          Tipe media bersama (foto/video)
 ```
+
+### ALGORION Recap 2026
+
+- Titik masuk hanya tombol **Lihat Recap** di dalam banner "HAKRAB 2026 telah selesai".
+- Recap tampil sebagai overlay full-screen (`position: fixed; inset: 0`) tanpa reload dan
+  tanpa mengubah posisi scroll halaman.
+- Slide disusun dinamis dari foto Pra HAKRAB dan media Puncak di R2: cover, bab Pra, bab
+  Puncak, slide foto dengan komposisi berbeda-beda, slide video (autoplay muted, bisa
+  dilewati, lanjut otomatis saat selesai), dan penutup.
+- Navigasi: tap/klik kiri-kanan, swipe, ArrowLeft/ArrowRight, tombol Sebelumnya/Selanjutnya,
+  progress segmented yang bisa diklik, serta Escape/Tutup.
+- Saat dev, `/puncak.json` diproksikan Vite ke `https://photos.algorion.me` agar foto Puncak
+  tetap bisa dipratinjau di localhost.
 
 ### Perilaku penting
 

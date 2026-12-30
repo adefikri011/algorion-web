@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { CinemaSection } from './components/CinemaSection'
 import { ClosingSection } from './components/ClosingSection'
-import { GallerySection } from './components/GallerySection'
 import { HeroBirth } from './components/HeroBirth'
 import { BrandBadge } from './components/BrandBadge'
 import { Countdown } from './components/Countdown'
@@ -56,7 +55,6 @@ function App() {
           </div>
 
           <YellStage />
-          <GallerySection />
           <CinemaSection />
           <ClosingSection />
         </main>

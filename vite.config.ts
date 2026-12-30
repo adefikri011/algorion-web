@@ -50,4 +50,12 @@ function lirikPlugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), lirikPlugin()],
+  server: {
+    proxy: {
+      '/puncak.json': {
+        target: 'https://photos.algorion.me',
+        changeOrigin: true,
+      },
+    },
+  },
 })

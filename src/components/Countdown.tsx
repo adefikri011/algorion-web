@@ -14,12 +14,10 @@ import {
   useTransform,
   type MotionValue,
 } from 'motion/react'
-import type { GalleryLightboxPhoto } from './galleryLightboxEvent'
-import {
-  ClotheslineGallery,
-  type ClotheslineMedia,
-} from './ClotheslineGallery'
-import { FinishedSection } from './FinishedSection'
+import { ArrowUpRight } from 'lucide-react'
+import { praPhotos } from '../data/praPhotos'
+import { usePuncakMedia } from '../hooks/usePuncakMedia'
+import { RecapExperience } from './RecapExperience'
 import './Countdown.css'
 
 const PUNCAK = new Date('2026-12-29T06:00:00+07:00').getTime()
@@ -28,17 +26,6 @@ const AKHIR_HARI_PUNCAK = new Date('2026-12-30T00:00:00+07:00').getTime()
 const AWAL_TERBIT = PUNCAK - 12 * 60 * 60 * 1000
 const AWAL_PRA = PUNCAK - 24 * 60 * 60 * 1000
 const SATU_HARI = 24 * 60 * 60 * 1000
-const praPhotoFiles = import.meta.glob<string>(
-  '../assets/img/pra/pra*.{jpg,jpeg,png}',
-  { eager: true, query: '?url', import: 'default' },
-)
-const praPhotoDimensions: Record<string, { width: number; height: number }> = {
-  'pra1.jpg': { width: 4032, height: 3024 },
-  'pra2.jpeg': { width: 2340, height: 4160 },
-  'pra3.jpeg': { width: 2340, height: 4160 },
-  'pra4.jpeg': { width: 2340, height: 4160 },
-  'pra5.jpeg': { width: 2340, height: 4160 },
-}
 const formatTanggalPuncak = new Intl.DateTimeFormat('id-ID', {
   day: 'numeric',
   month: 'long',
@@ -46,46 +33,6 @@ const formatTanggalPuncak = new Intl.DateTimeFormat('id-ID', {
 })
 const REEL_DIGITS = Array.from({ length: 20 }, (_, index) => index % 10)
 const JUMLAH_PARTIKEL = 12
-
-function nomorFotoPra(path: string) {
-  const match = path.match(/pra\D*(\d+)/i)
-  return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER
-}
-
-const sortedPraPhotos: GalleryLightboxPhoto[] = Object.entries(praPhotoFiles)
-  .sort(
-    ([pathA], [pathB]) =>
-      nomorFotoPra(pathA) - nomorFotoPra(pathB) ||
-      pathA.localeCompare(pathB),
-  )
-  .map(([path, src], index) => {
-    const filename = path.split('/').pop() ?? ''
-    return {
-      src,
-      alt: `Foto Pra HAKRAB ${index + 1}`,
-      ...(praPhotoDimensions[filename] ?? {}),
-    }
-  })
-
-function interleavePraPhotos(photos: GalleryLightboxPhoto[]) {
-  const midpoint = Math.ceil(photos.length / 2)
-  const firstHalf = photos.slice(0, midpoint)
-  const secondHalf = photos.slice(midpoint)
-
-  return firstHalf.flatMap((photo, index) => {
-    const alternate = secondHalf[index]
-    return alternate ? [photo, alternate] : [photo]
-  })
-}
-
-const praPhotos: ClotheslineMedia[] = interleavePraPhotos(sortedPraPhotos).map(
-  (photo, index) => ({
-    ...photo,
-    id: photo.src,
-    type: 'photo',
-    alt: `Foto Pra HAKRAB ${index + 1}`,
-  }),
-)
 
 type FlipDigitProps = {
   value: string
@@ -310,6 +257,7 @@ function setParallaxOffset(
 
 export function Countdown() {
   const [now, setNow] = useState(() => Date.now())
+  const [recapOpen, setRecapOpen] = useState(false)
   const [isInView, setIsInView] = useState(
     () => typeof IntersectionObserver === 'undefined',
   )
@@ -330,6 +278,12 @@ export function Countdown() {
       typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).has('tes-nol'),
   )
+  const {
+    media: puncakMedia,
+    loading: puncakLoading,
+    error: puncakError,
+    retry: retryPuncak,
+  } = usePuncakMedia()
   const sectionRef = useRef<HTMLElement>(null)
   const sceneRef = useRef<HTMLDivElement>(null)
   const isInViewRef = useRef(typeof IntersectionObserver === 'undefined')
@@ -460,13 +414,40 @@ export function Countdown() {
   const milestonePeakComplete = displayPeak || displayFinished
 
   return (
-    <section
+    <>
+      <section
       className={`countdown${animationActive ? '' : ' is-paused'}${displayFinished ? ' countdown--finished' : ''}`}
       aria-labelledby={displayFinished ? 'finished-title' : 'countdown-title'}
       ref={sectionRef}
     >
       {displayFinished ? (
-        <FinishedSection />
+        <div className="countdown__finished-inner">
+          <div className="countdown__finished-content">
+            <p className="countdown__finished-eyebrow">ALGORION IV · RECAP 2026</p>
+            <h2 id="finished-title" className="countdown__finished-title">
+              <span>HAKRAB 2026</span>{' '}
+              <span className="countdown__finished-title-accent">
+                telah selesai
+              </span>
+            </h2>
+            <p className="countdown__finished-copy">
+              Cerita perjalanan sudah tersusun. Lihat kembali momen yang paling berkesan.
+            </p>
+            <button
+              className="countdown__recap-cta"
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setRecapOpen(true)}
+            >
+              <span className="countdown__recap-cta-label">
+                <strong>Buka recap</strong>
+              </span>
+              <span className="countdown__recap-cta-icon" aria-hidden="true">
+                <ArrowUpRight size={20} strokeWidth={2.4} />
+              </span>
+            </button>
+          </div>
+        </div>
       ) : (
         <>
       <div
@@ -652,14 +633,14 @@ export function Countdown() {
             className={`countdown__milestone${milestonePraComplete ? ' is-complete' : ''}`}
           >
             {praPhotos.length > 0 ? (
-              <a className="countdown__milestone-link" href="#pra-hakrab">
+              <span className="countdown__milestone-link">
                 <span className="countdown__marker" aria-hidden="true">
                   {milestonePraComplete ? '✓' : ''}
                 </span>
                 <span className="countdown__milestone-label">
                   <time dateTime="2026-12-28">28 Pra HAKRAB, selesai</time>
                 </span>
-              </a>
+              </span>
             ) : (
               <>
                 <span className="countdown__marker" aria-hidden="true">
@@ -689,16 +670,17 @@ export function Countdown() {
       </div>
         </>
       )}
-      {praPhotos.length > 0 && (
-        <ClotheslineGallery
-          id="pra-hakrab"
-          title="Pra HAKRAB, 28 Desember"
-          ariaLabel="Foto Pra HAKRAB"
-          media={praPhotos}
-          mode="rail"
-          reducedMotion={reducedMotion}
-        />
-      )}
     </section>
+    {recapOpen && (
+      <RecapExperience
+        praPhotos={praPhotos}
+        puncakMedia={puncakMedia}
+        puncakLoading={puncakLoading}
+        puncakError={puncakError}
+        onRetryPuncak={() => void retryPuncak()}
+        onClose={() => setRecapOpen(false)}
+      />
+    )}
+  </>
   )
 }
