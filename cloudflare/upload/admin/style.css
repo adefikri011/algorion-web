@@ -130,6 +130,7 @@ input[type="file"] {
   border: 1px solid #526a73;
   border-radius: 6px;
   background: #fff;
+  cursor: pointer;
 }
 
 .field-hint {
@@ -258,6 +259,113 @@ input[type="file"]:active,
   min-width: 96px;
 }
 
+.upload-section + .upload-section {
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid rgb(3 67 94 / 20%);
+}
+
+.section-heading {
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgb(3 67 94 / 16%);
+}
+
+.section-heading h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 5vw, 1.8rem);
+  line-height: 1.2;
+}
+
+.upload-dropzone {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  min-height: 176px;
+  padding: 24px;
+  border: 2px dashed #526a73;
+  background: #f7f9f8;
+  cursor: pointer;
+  text-align: center;
+}
+
+.upload-dropzone:hover,
+.upload-dropzone.is-dragging {
+  border-color: #03435e;
+  background: #eef4f7;
+}
+
+.upload-dropzone:active {
+  background: #e5edf1;
+}
+
+.upload-dropzone:focus-within {
+  outline: 3px solid #215c9e;
+  outline-offset: 3px;
+}
+
+.upload-dropzone:has(.dropzone-input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.dropzone-title {
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+
+.dropzone-divider {
+  color: #345b69;
+}
+
+.dropzone-action {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  color: #03435e;
+  background: #f1af03;
+  border: 1px solid #03435e;
+  border-radius: 6px;
+  font-weight: 750;
+}
+
+.upload-dropzone:hover .dropzone-action {
+  background: #ffc42d;
+}
+
+.upload-dropzone:active .dropzone-action {
+  background: #e09f00;
+}
+
+.dropzone-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.puncak-selection {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.puncak-selection li {
+  padding-block: 4px;
+}
+
+.upload-section code {
+  font-size: 0.9em;
+}
+
 @media (max-width: 480px) {
   .upload-page {
     padding: 22px 18px;
@@ -269,6 +377,11 @@ input[type="file"]:active,
 
   .copy-button {
     width: 100%;
+  }
+
+  .upload-dropzone {
+    min-height: 160px;
+    padding: 20px 14px;
   }
 }
 

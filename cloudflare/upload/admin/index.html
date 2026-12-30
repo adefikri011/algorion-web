@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#03435e" />
-    <title>Upload foto | ALGORION IV</title>
+    <title>Upload dokumentasi | ALGORION IV</title>
     <link rel="stylesheet" href="/style.css" />
     <script src="/app.js" defer></script>
   </head>
@@ -18,39 +18,93 @@
     <main class="upload-page">
       <header class="page-heading">
         <p class="brand-label">ALGORION IV</p>
-        <h1>Upload foto</h1>
+        <h1>Upload dokumentasi</h1>
         <p class="intro">
-          Foto yang berhasil diunggah akan tersedia di galeri publik.
+          Pilih tujuan unggahan di bawah. Foto Pra HAKRAB yang sudah ada di situs tetap dikelola terpisah.
         </p>
       </header>
 
-      <form id="upload-form" novalidate>
-        <div class="field">
-          <label for="photos">Pilih foto</label>
-          <input
-            id="photos"
-            name="photos"
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
-            multiple
-            required
-          />
-          <p class="field-hint">
-            JPG, PNG, WebP, HEIC, atau HEIF. Maksimal 15 MB per foto. HEIC/HEIF dikonversi ke JPG saat upload.
+      <section class="upload-section" aria-labelledby="gallery-upload-title">
+        <div class="section-heading">
+          <h2 id="gallery-upload-title">Galeri</h2>
+          <p class="intro">Foto yang diunggah di sini masuk ke galeri publik.</p>
+        </div>
+
+        <form id="upload-form" novalidate>
+          <div class="field">
+            <label class="upload-dropzone" for="photos">
+              <span class="dropzone-title">Seret dan lepaskan foto di sini</span>
+              <span class="dropzone-divider">atau</span>
+              <span class="dropzone-action">Pilih foto</span>
+              <input
+                class="dropzone-input"
+                id="photos"
+                name="photos"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+                multiple
+                required
+                aria-describedby="gallery-hint"
+              />
+            </label>
+            <p id="gallery-hint" class="field-hint">
+              JPG, PNG, WebP, HEIC, atau HEIF. Maksimal 15 MB per foto.
+              Bisa pilih beberapa foto sekaligus.
+            </p>
+          </div>
+
+          <div id="photo-fields" class="photo-fields" aria-live="polite">
+            <p class="empty-selection">Belum ada foto dipilih.</p>
+          </div>
+
+          <button id="submit-button" class="submit-button" type="submit" disabled>
+            Unggah ke Galeri
+          </button>
+        </form>
+
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <ul id="results" class="results" aria-label="Hasil upload Galeri"></ul>
+      </section>
+
+      <section class="upload-section" aria-labelledby="puncak-upload-title">
+        <div class="section-heading">
+          <h2 id="puncak-upload-title">Dokumentasi Puncak HAKRAB</h2>
+          <p class="intro">
+            Unggahan di area ini otomatis masuk ke folder <code>puncak/</code>
+            dan ditampilkan pada penutup acara.
           </p>
         </div>
 
-        <div id="photo-fields" class="photo-fields" aria-live="polite">
-          <p class="empty-selection">Pilih satu atau beberapa foto untuk mulai.</p>
-        </div>
+        <form id="puncak-upload-form" novalidate>
+          <label class="upload-dropzone" for="puncak-files">
+            <span class="dropzone-title">Seret dan lepaskan foto atau video di sini</span>
+            <span class="dropzone-divider">atau</span>
+            <span class="dropzone-action">Pilih foto atau video</span>
+            <input
+              class="dropzone-input"
+              id="puncak-files"
+              name="files"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,video/mp4,.mp4"
+              multiple
+              aria-describedby="puncak-hint"
+            />
+          </label>
+          <p id="puncak-hint" class="field-hint">
+            Foto maksimal 15 MB. Video MP4 harus H.264, dimensi maksimal 1280 px,
+            dan sudah memakai faststart. Maksimal 95 MB per video.
+          </p>
+          <ul id="puncak-selection" class="puncak-selection" aria-live="polite">
+            <li>Pilih foto atau video untuk mulai.</li>
+          </ul>
+          <button id="puncak-submit-button" class="submit-button" type="submit" disabled>
+            Unggah ke Puncak
+          </button>
+        </form>
 
-        <button id="submit-button" class="submit-button" type="submit" disabled>
-          Upload foto
-        </button>
-      </form>
-
-      <p id="status" class="status" role="status" aria-live="polite"></p>
-      <ul id="results" class="results" aria-label="Hasil upload"></ul>
+        <p id="puncak-status" class="status" role="status" aria-live="polite"></p>
+        <ul id="puncak-results" class="results" aria-label="Hasil dokumentasi Puncak"></ul>
+      </section>
     </main>
 
     <footer class="page-footer">

@@ -1,0 +1,420 @@
+.countdown--finished {
+  display: block;
+  min-height: 0;
+  padding: 0 0 max(1rem, env(safe-area-inset-bottom, 0px));
+  background: #03435e;
+}
+
+.finished {
+  padding-bottom: clamp(3rem, 8vw, 6rem);
+  color: #ffffff;
+}
+
+.finished__intro {
+  display: grid;
+  min-height: 80svh;
+  place-items: center;
+  padding: calc(var(--section-top-space) + 5.5rem) var(--pad-x) 3rem;
+  background: #215c9e;
+  text-align: center;
+}
+
+.finished__title-group {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+}
+
+.finished__title {
+  font-family: var(--font-display);
+  font-size: clamp(2.8rem, 11vw, 7rem);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.065em;
+  text-wrap: balance;
+}
+
+.finished__title-mask {
+  display: block;
+  overflow: clip;
+  padding-bottom: 0.08em;
+}
+
+.finished__title-line {
+  display: block;
+}
+
+.finished__title-line--first {
+  animation: finished-title-reveal 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.finished__title-line--second {
+  font-size: 0.65em;
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  animation: finished-title-reveal 900ms 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.finished__rule {
+  display: block;
+  width: 64px;
+  height: 2px;
+  margin: clamp(1.35rem, 3vw, 2rem) auto 0;
+  background: #f1af03;
+  transform-origin: center;
+  animation: finished-rule-reveal 700ms 1020ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.finished__date {
+  margin-top: 1.15rem;
+  color: #ffffff;
+  font-size: clamp(0.95rem, 1.8vw, 1.125rem);
+  line-height: 1.5;
+  animation: finished-date-reveal 500ms 1720ms ease-out both;
+}
+
+.finished__state {
+  width: min(100% - 2 * var(--pad-x), 1120px);
+  margin: clamp(2rem, 6vw, 4rem) auto;
+  color: #ffffff;
+  text-align: center;
+}
+
+.finished__state--error {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+}
+
+.finished__state--error button {
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+  border: 1px solid #f1af03;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.finished__state--error button:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.finished__state--error button:active {
+  background: rgb(255 255 255 / 18%);
+}
+
+.finished__state--error button:focus-visible,
+.finished__wall-trigger:focus-visible,
+.finished__hero-trigger:focus-visible,
+.finished__lightbox button:focus-visible {
+  outline: 3px solid #f1af03;
+  outline-offset: 4px;
+}
+
+.finished__hero {
+  width: min(100% - 2 * var(--pad-x), 1120px);
+  margin: clamp(2.25rem, 6vw, 4.5rem) auto 0;
+  padding: 8px;
+  background: #ffffff;
+}
+
+.finished__hero-trigger,
+.finished__wall-trigger {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  overflow: clip;
+  border: 0;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.finished__hero-trigger img,
+.finished__wall-trigger img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  transition: transform 500ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .finished__hero-trigger:hover img,
+  .finished__wall-trigger:hover img {
+    transform: scale(1.03);
+  }
+}
+
+.finished__hero-trigger:active img {
+  transform: scale(0.98);
+}
+
+.finished__wall {
+  display: grid;
+  width: min(100% - 2 * var(--pad-x), 1120px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+  margin: clamp(2rem, 5vw, 3.5rem) auto 0;
+}
+
+.finished__wall-column {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.finished__wall-item {
+  min-width: 0;
+  margin: 0;
+  padding: 6px;
+  background: #ffffff;
+  opacity: 0;
+  transform: translateY(40px);
+  transition:
+    opacity 800ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--column-delay);
+}
+
+.finished__wall-item.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.finished__wall-trigger {
+  height: auto;
+}
+
+.finished__wall-trigger:active img {
+  transform: scale(0.98);
+}
+
+.finished__play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border: 1px solid #f1af03;
+  border-radius: 50%;
+  background: #f1af03;
+  color: #03435e;
+  transform: translate(-50%, -50%);
+}
+
+.finished__play svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.finished__lightbox {
+  position: fixed;
+  z-index: 1100;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 1rem;
+  padding: max(4.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: rgb(3 27 42 / 96%);
+  opacity: 1;
+  animation: finished-lightbox-in 250ms ease-out both;
+}
+
+.finished__lightbox.is-closing {
+  animation: finished-lightbox-out 180ms ease-in both;
+  pointer-events: none;
+}
+
+.finished__lightbox-close {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #ffffff;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.finished__lightbox-close:hover,
+.finished__lightbox-control:hover {
+  background: rgb(255 255 255 / 12%);
+}
+
+.finished__lightbox-close:active,
+.finished__lightbox-control:active {
+  background: rgb(255 255 255 / 20%);
+}
+
+.finished__lightbox-content {
+  display: grid;
+  min-height: 0;
+  place-items: center;
+  touch-action: pan-y;
+}
+
+.finished__lightbox-image,
+.finished__lightbox-video {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.finished__lightbox-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.75rem, 3vw, 2rem);
+  color: #ffffff;
+}
+
+.finished__lightbox-controls p {
+  min-width: 5ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.finished__lightbox-control {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgb(255 255 255 / 70%);
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+@keyframes finished-title-reveal {
+  from {
+    clip-path: inset(0 0 0 0);
+    transform: translateY(100%);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: translateY(0);
+  }
+}
+
+@keyframes finished-rule-reveal {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes finished-date-reveal {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes finished-lightbox-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes finished-lightbox-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@media (min-width: 1024px) {
+  .finished__wall {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .finished__wall-column {
+    gap: 20px;
+  }
+
+  /* Lifts the center column above its flanking photos to vary the wall's rhythm. */
+  .finished__wall-column:nth-child(2) {
+    transform: translateY(-40px);
+  }
+}
+
+@media (max-width: 500px) {
+  .finished__intro {
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-left: max(1rem, env(safe-area-inset-left));
+  }
+
+  .finished__hero,
+  .finished__wall {
+    width: calc(100% - 2rem);
+  }
+
+  .finished__hero {
+    padding: 6px;
+  }
+
+  .finished__wall-item {
+    padding: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finished__title-line,
+  .finished__rule,
+  .finished__date,
+  .finished__lightbox,
+  .finished__wall-item,
+  .finished__hero-trigger img,
+  .finished__wall-trigger img {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .finished__title-line,
+  .finished__date {
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+  }
+
+  .finished__rule {
+    transform: none;
+  }
+
+  .finished__wall-item {
+    opacity: 1;
+    transform: none;
+  }
+}

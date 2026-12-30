@@ -94,6 +94,12 @@ export function YellStage() {
   const calibrationStartsRef = useRef<Record<number, number>>({})
   const compensationRef = useRef(-0.1)
 
+  useEffect(() => {
+    const pauseYell = () => audioRef.current?.pause()
+    document.addEventListener('hakrab:pause-yell', pauseYell)
+    return () => document.removeEventListener('hakrab:pause-yell', pauseYell)
+  }, [])
+
   const [playing, setPlaying] = useState(false)
   const [duration, setDuration] = useState(audioDurationFallback)
   const [activeIndex, setActiveIndex] = useState(0)

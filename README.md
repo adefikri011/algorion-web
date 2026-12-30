@@ -110,7 +110,7 @@ src/
 Situs utama tetap di Vercel. Uploader berjalan sebagai Cloudflare Worker terpisah pada
 `upload.algorion.me`; Cloudflare Access membatasi halaman dan API upload. Worker juga
 menyediakan daftar dan URL foto publik melalui `photos.algorion.me`. Bucket R2 tetap privat,
-Worker hanya menampilkan foto yang berada di prefix `gallery/`.
+Worker hanya menampilkan media yang berada di prefix `gallery/` dan `puncak/`.
 
 Sebelum deploy:
 
@@ -148,6 +148,21 @@ gambar mendapat deskripsi alternatif umum "Foto galeri". Foto yang diunggah munc
 lightbox galeri publik; tautan fotonya memang dapat
 dibuka siapa pun. Jika DNS `algorion.me` belum dikelola Cloudflare, hostname Worker dan Access
 perlu disiapkan di Cloudflare sebelum fitur ini dapat dipakai.
+
+Bagian **Dokumentasi Puncak HAKRAB** pada halaman uploader menerima beberapa foto/video
+sekaligus lewat pemilih berkas atau drag-and-drop. Foto disimpan bersama berkas aslinya dan
+dibuatkan varian WebP 800 px serta 1600 px dengan orientasi gambar diterapkan; aset masuk ke
+prefix R2 `puncak/` dan otomatis tampil pada keadaan selesai. Prefix R2 dibuat saat upload
+pertama. Video harus disiapkan lebih dulu sebagai MP4 H.264, sisi terpanjang maksimal 1280 px,
+`faststart`, dan maksimal 95 MB. Uploader memeriksa format, codec, urutan `moov`/`mdat`,
+dimensi, dan membuat poster WebP, tetapi tidak mentranskode video. Berkas video yang diunggah
+disimpan apa adanya dan tidak ada endpoint penghapusan.
+
+Halaman uploader memiliki dua tujuan terpisah: **Galeri** mengunggah ke `gallery/`, sedangkan
+**Dokumentasi Puncak HAKRAB** mengunggah ke `puncak/`. Keduanya mendukung drag-and-drop dan
+pemilih berkas. Foto Pra HAKRAB di situs tetap memakai aset yang sudah ada dan tidak berubah
+ketika mengunggah ke salah satu tujuan tersebut. Setelah mengubah halaman uploader, deploy
+ulang Worker agar perubahan terlihat di `upload.algorion.me`.
 
 ## Catatan pengujian
 

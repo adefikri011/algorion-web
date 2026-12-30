@@ -19,6 +19,7 @@ import {
   type GalleryLightboxPhoto,
   type GalleryLightboxRequest,
 } from './galleryLightboxEvent'
+import { FinishedSection } from './FinishedSection'
 import './Countdown.css'
 
 const PUNCAK = new Date('2026-12-29T06:00:00+07:00').getTime()
@@ -648,12 +649,16 @@ export function Countdown() {
 
   return (
     <section
-      className={`countdown${animationActive ? '' : ' is-paused'}`}
-      aria-labelledby="countdown-title"
+      className={`countdown${animationActive ? '' : ' is-paused'}${displayFinished ? ' countdown--finished' : ''}`}
+      aria-labelledby={displayFinished ? 'finished-title' : 'countdown-title'}
       ref={sectionRef}
     >
+      {displayFinished ? (
+        <FinishedSection />
+      ) : (
+        <>
       <div
-        className={`countdown__peak-wash${displayPeak || displayFinished ? ' is-visible' : ''}`}
+        className={`countdown__peak-wash${displayPeak ? ' is-visible' : ''}`}
         aria-hidden="true"
       />
       <div className="countdown__inner">
@@ -663,11 +668,7 @@ export function Countdown() {
           aria-live="polite"
           aria-atomic="true"
         >
-          {displayPeak
-            ? 'Puncak HAKRAB dimulai'
-            : displayFinished
-              ? 'HAKRAB 2026 telah selesai'
-              : 'Puncak HAKRAB'}
+          {displayPeak ? 'Puncak HAKRAB dimulai' : 'Puncak HAKRAB'}
         </h2>
 
         {!displayPeak && !displayFinished && (
@@ -874,6 +875,8 @@ export function Countdown() {
           </li>
         </ol>
       </div>
+        </>
+      )}
       {praPhotos.length > 0 && (
         <section
           className="countdown__pra"
