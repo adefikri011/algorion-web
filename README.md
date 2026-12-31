@@ -80,8 +80,8 @@ src/
     CinemaSection.tsx     Tombol putar video, lalu iframe Drive
     ClosingSection.tsx    Penutup dan tautan Instagram
     Countdown.tsx         Banner HAKRAB selesai + CTA "Lihat Recap"
-    RecapExperience.tsx   Overlay full-screen recap ala Spotify Wrapped
-    RecapExperience.css   Gaya slide, tema, motion, dan responsif recap
+    RecapExperience.tsx   Mesin slide dan overlay Algorion Wrapped 2026
+    RecapExperience.css   Panggung 9:16, tema, transisi, dan motion recap
     StaticFallback.tsx    Diagram SVG statis untuk reduced-motion / tanpa WebGL
     SceneBoundary.tsx     Error boundary scene 3D
   scene/
@@ -92,21 +92,25 @@ src/
   index.css               Tema Tailwind (@theme), komponen, keyframes, reduced-motion
   config/site.ts          URL Instagram, ID Drive, jargon, kata kunci
   data/content.ts         Isi tiga langkah jargon
-  data/recapStory.ts      Penyusun slide recap dari foto Pra + media Puncak
+  data/wrapped2026.ts     Sumber copy, urutan, durasi, media, dan placeholder Wrapped
   data/praPhotos.ts       Inventaris foto Pra HAKRAB
   types/media.ts          Tipe media bersama (foto/video)
 ```
 
-### ALGORION Recap 2026
+### Algorion Wrapped 2026
 
-- Titik masuk hanya tombol **Lihat Recap** di dalam banner "HAKRAB 2026 telah selesai".
+- Titik masuk tombol **Buka recap** di dalam banner "HAKRAB 2026 telah selesai".
 - Recap tampil sebagai overlay full-screen (`position: fixed; inset: 0`) tanpa reload dan
   tanpa mengubah posisi scroll halaman.
-- Slide disusun dinamis dari foto Pra HAKRAB dan media Puncak di R2: cover, bab Pra, bab
-  Puncak, slide foto dengan komposisi berbeda-beda, slide video (autoplay muted, bisa
-  dilewati, lanjut otomatis saat selesai), dan penutup.
-- Navigasi: tap/klik kiri-kanan, swipe, ArrowLeft/ArrowRight, tombol Sebelumnya/Selanjutnya,
-  progress segmented yang bisa diklik, serta Escape/Tutup.
+- Panggung memakai rasio 9:16 di desktop dan layar penuh di HP.
+- Mesin slide saat ini mencakup intro, placeholder angka untuk development, dan pembuka bab
+  Pra Hakrab. Placeholder data dilewati di production. Tahap slide berikutnya belum dibangun.
+- Navigasi: tap sisi kiri/kanan, swipe, ArrowLeft/ArrowRight, tahan atau tombol Jeda, Space,
+  progress bersegmen, serta Escape/Tutup.
+- Copy, urutan, durasi, referensi aset lokal, path musik, dan TODO data berada di
+  `src/data/wrapped2026.ts`. Statistik dan isi cerita tidak direkayasa.
+- Musik baru dimuat setelah interaksi pertama. Tombol suara disembunyikan bila path musik
+  tidak tersedia.
 - Saat dev, `/puncak.json` diproksikan Vite ke `https://photos.algorion.me` agar foto Puncak
   tetap bisa dipratinjau di localhost.
 

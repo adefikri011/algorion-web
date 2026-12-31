@@ -4,18 +4,19 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, ArrowRight, RotateCcw, X } from 'lucide-react'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import {
-  buildRecapSlides,
-  slideMedia,
-  type RecapSlide,
-} from '../data/recapStory'
+  getWrappedSlides,
+  WRAPPED_2026_CONFIG,
+  type WrappedSlideConfig,
+  type WrappedTransition,
+} from '../data/wrapped2026'
 import type { RecapMedia } from '../types/media'
 import './RecapExperience.css'
 
@@ -28,652 +29,321 @@ type RecapExperienceProps = {
   onClose: () => void
 }
 
-type CoverSlideType = Extract<RecapSlide, { kind: 'cover' }>
-type ChapterSlideType = Extract<RecapSlide, { kind: 'chapter' }>
-type PhotoSlideType = Extract<RecapSlide, { kind: 'photo' }>
-type VideoSlideType = Extract<RecapSlide, { kind: 'video' }>
-type ClosingSlideType = Extract<RecapSlide, { kind: 'closing' }>
-
-const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
-const CLOSE_EASE: [number, number, number, number] = [0.4, 0, 0.2, 1]
-
-function riseProps(reducedMotion: boolean, delay = 0, distance = 36) {
-  if (reducedMotion) return {}
-  return {
-    initial: { opacity: 0, y: distance },
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.7, delay, ease: EASE },
-  }
-}
+const EASE = [0.16, 1, 0.3, 1] as const
+const HOLD_DELAY = 320
 
 function isInteractiveTarget(target: EventTarget | null) {
   return (
     target instanceof Element &&
-    target.closest('button, a, video, [data-recap-interactive]') !== null
+    target.closest('button, a, video, [data-wrapped-interactive]') !== null
   )
 }
 
-function padNumber(value: number) {
-  return String(value).padStart(2, '0')
+function entranceFor(transition: WrappedTransition) {
+  switch (transition) {
+    case 'circle':
+      return { opacity: 1, clipPath: 'circle(0% at 50% 50%)' }
+    case 'ribbon':
+      return { opacity: 1, clipPath: 'inset(0 100% 0 0)' }
+    case 'blocks':
+      return {
+        opacity: 1,
+        clipPath:
+          'polygon(0 0, 0 0, 0 32%, 0 32%, 0 68%, 0 68%, 0 100%, 0 100%)',
+      }
+    case 'zoom':
+      return { opacity: 0.65, scale: 1.24, clipPath: 'inset(12%)' }
+  }
 }
 
-function MediaImage({
-  media,
+function settledClipFor(transition: WrappedTransition) {
+  switch (transition) {
+    case 'circle':
+      return 'circle(150% at 50% 50%)'
+    case 'ribbon':
+      return 'inset(0 0 0 0)'
+    case 'blocks':
+      return 'polygon(0 0, 100% 0, 100% 32%, 100% 32%, 100% 68%, 100% 68%, 100% 100%, 0 100%)'
+    case 'zoom':
+      return 'inset(0%)'
+  }
+}
+
+function exitFor(transition: WrappedTransition) {
+  switch (transition) {
+    case 'circle':
+      return { opacity: 0, clipPath: 'circle(0% at 50% 50%)' }
+    case 'ribbon':
+      return { opacity: 0, clipPath: 'inset(0 0 0 100%)' }
+    case 'blocks':
+      return {
+        opacity: 0,
+        clipPath:
+          'polygon(100% 0, 100% 0, 100% 32%, 100% 32%, 100% 68%, 100% 68%, 100% 100%, 100% 100%)',
+      }
+    case 'zoom':
+      return { opacity: 0, scale: 0.82, clipPath: 'inset(18%)' }
+  }
+}
+
+function HeadlineLine({
+  text,
   className,
-  eager = false,
-  sizes = '100vw',
 }: {
-  media: RecapMedia
+  text: string
   className: string
-  eager?: boolean
-  sizes?: string
 }) {
-  const src = media.type === 'video' ? media.poster : media.src
-  if (!src) return null
-
   return (
-    <img
-      className={className}
-      src={src}
-      srcSet={media.type === 'photo' ? media.srcSet : undefined}
-      sizes={sizes}
-      alt={media.alt}
-      width={media.width}
-      height={media.height}
-      loading={eager ? 'eager' : 'lazy'}
-      fetchPriority={eager ? 'high' : undefined}
-      decoding="async"
-      draggable={false}
-    />
+    <span className={`wrapped-headline__line ${className}`} aria-hidden="true">
+      {Array.from(text).map((character, index) => (
+        <span
+          className="wrapped-headline__char"
+          key={`${character}-${index}`}
+          style={{ '--char-index': index } as CSSProperties}
+        >
+          {character}
+        </span>
+      ))}
+    </span>
   )
 }
 
-function CoverSlide({
-  slide,
-  reducedMotion,
-}: {
-  slide: CoverSlideType
-  reducedMotion: boolean
-}) {
-  const lines = ['EVERY', 'JOURNEY', 'HAS A', 'STORY.']
+function Marquee({ text }: { text?: string }) {
+  if (!text) return null
 
   return (
-    <div className="recap-cover">
-      <div className="recap-cover__bg" aria-hidden="true">
-        <span className="recap-cover__orb" />
-        <span className="recap-cover__rings" />
+    <div className="wrapped-marquee" aria-hidden="true">
+      <div className="wrapped-marquee__track">
+        <span>{text}</span>
+        <span>{text}</span>
       </div>
+    </div>
+  )
+}
 
-      {slide.media && (
-        <motion.div
-          className="recap-cover__media"
-          initial={
-            reducedMotion ? false : { opacity: 0, scale: 1.14, y: 42 }
-          }
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 1.15, ease: EASE }}
-        >
-          <MediaImage
-            media={slide.media}
-            className="recap-cover__image"
-            eager
-            sizes="(max-width: 760px) 88vw, 40vw"
-          />
-        </motion.div>
+function ControlIcon({
+  name,
+}: {
+  name: 'pause' | 'play' | 'sound-on' | 'sound-off' | 'close'
+}) {
+  return (
+    <svg
+      className="wrapped-control-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {name === 'pause' && (
+        <>
+          <path d="M8 5v14" />
+          <path d="M16 5v14" />
+        </>
       )}
+      {name === 'play' && <path d="m8 5 12 7-12 7z" />}
+      {(name === 'sound-on' || name === 'sound-off') && (
+        <>
+          <path d="M11 5 6 9H3v6h3l5 4z" />
+          {name === 'sound-on' ? (
+            <>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+              <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+            </>
+          ) : (
+            <>
+              <path d="m16 9 5 6" />
+              <path d="m21 9-5 6" />
+            </>
+          )}
+        </>
+      )}
+      {name === 'close' && (
+        <>
+          <path d="m6 6 12 12" />
+          <path d="M18 6 6 18" />
+        </>
+      )}
+    </svg>
+  )
+}
 
-      <div className="recap-cover__content">
-        <motion.p
-          className="recap-cover__brand"
-          {...riseProps(reducedMotion, 0.05, 18)}
+function WrappedSlideContent({
+  slide,
+  onStart,
+}: {
+  slide: WrappedSlideConfig
+  onStart: () => void
+}) {
+  if (slide.kind === 'intro') {
+    return (
+      <section className="wrapped-intro" aria-labelledby="wrapped-title">
+        <div className="wrapped-intro__shape-field" aria-hidden="true">
+          <span className="wrapped-intro__disc" />
+          <span className="wrapped-intro__ribbon" />
+          <span className="wrapped-intro__star" />
+        </div>
+        <div className="wrapped-intro__copy">
+          <p className="wrapped-intro__brand wrapped-small">
+            <span>{slide.eyebrow}</span>
+            <span className="wrapped-intro__year">
+              {WRAPPED_2026_CONFIG.copy.year}
+            </span>
+          </p>
+          <h1
+            className="wrapped-intro__title"
+            id="wrapped-title"
+            aria-label={slide.lineParts?.join(' ')}
+          >
+            {slide.lineParts?.map((part, index) => (
+              <HeadlineLine
+                className={`wrapped-word wrapped-word--${index === 0 ? 'one' : 'two'}`}
+                key={part}
+                text={part}
+              />
+            ))}
+          </h1>
+          <button
+            className="wrapped-action wrapped-intro__start"
+            type="button"
+            data-wrapped-interactive
+            data-wrapped-pause
+            onClick={onStart}
+          >
+            {slide.actionLabel}
+          </button>
+        </div>
+        <p className="wrapped-intro__prompt wrapped-small">
+          {slide.prompt}
+        </p>
+        <Marquee text={slide.marqueeText} />
+      </section>
+    )
+  }
+
+  if (slide.kind === 'stats') {
+    return (
+      <section className="wrapped-stats" aria-labelledby="wrapped-stats-title">
+        <div className="wrapped-stats__shape-field" aria-hidden="true">
+          <span className="wrapped-stats__disc" />
+          <span className="wrapped-stats__slash" />
+          <span className="wrapped-stats__star" />
+        </div>
+        <p className="wrapped-stats__eyebrow wrapped-small">
+          {slide.eyebrow}
+        </p>
+        <h2 className="wrapped-stats__title" id="wrapped-stats-title">
+          {slide.title}
+        </h2>
+        <div
+          className="wrapped-stats__slot"
+          role="img"
+          aria-label="Data angka belum tersedia"
         >
-          <span>ALGORION</span>
-          <b>IV</b>
-          <span className="recap-cover__dot" aria-hidden="true" />
-          <span>RECAP 2026</span>
-        </motion.p>
-
-        <h2 className="recap-cover__title" aria-label="Every journey has a story.">
-          {lines.map((line, index) => (
-            <span
-              key={line}
-              className={`recap-cover__line${
-                index === 2 ? ' recap-cover__line--outline' : ''
-              }${index === 3 ? ' recap-cover__line--accent' : ''}`}
-              aria-hidden="true"
-            >
-              <motion.span
-                initial={reducedMotion ? false : { y: '112%' }}
-                animate={{ y: '0%' }}
-                transition={{
-                  duration: 0.85,
-                  delay: 0.14 + index * 0.09,
-                  ease: EASE,
-                }}
+          {slide.slotGlyphs?.map((reel, index) => (
+            <span className="wrapped-slot-wheel" key={index}>
+              <span
+                className="wrapped-slot-reel"
+                style={{ '--reel-index': index } as CSSProperties}
               >
-                {line}
-              </motion.span>
+                {reel.map((glyph, glyphIndex) => (
+                  <span key={`${glyph}-${glyphIndex}`}>{glyph}</span>
+                ))}
+              </span>
             </span>
           ))}
-        </h2>
-
-        <motion.div
-          className="recap-cover__foot"
-          {...riseProps(reducedMotion, 0.5, 22)}
-        >
-          <p>2026 was a year to remember.</p>
-          <span className="recap-cover__hint">
-            Ketuk atau geser untuk mulai
-            <ArrowRight size={14} aria-hidden="true" />
-          </span>
-        </motion.div>
-      </div>
-    </div>
-  )
-}
-
-function ChapterSlide({
-  slide,
-  reducedMotion,
-}: {
-  slide: ChapterSlideType
-  reducedMotion: boolean
-}) {
-  return (
-    <div className={`recap-chapter recap-chapter--${slide.tone}`}>
-      {slide.tone === 'peak' && slide.media && (
-        <motion.div
-          className="recap-chapter__bg"
-          initial={reducedMotion ? false : { scale: 1.16, opacity: 0.5 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 1.5, ease: EASE }}
-        >
-          <MediaImage
-            media={slide.media}
-            className="recap-chapter__bg-image"
-            eager
-            sizes="100vw"
-          />
-        </motion.div>
-      )}
-
-      {slide.tone === 'pra' && slide.extras.length > 0 && (
-        <div className="recap-chapter__extras" aria-hidden="true">
-          {slide.extras.map((media, index) => (
-            <motion.figure
-              key={media.id}
-              className={`recap-chapter__extra recap-chapter__extra--${index + 1}`}
-              initial={
-                reducedMotion
-                  ? false
-                  : { opacity: 0, y: 60, rotate: index === 0 ? -10 : 8 }
-              }
-              animate={{
-                opacity: 1,
-                y: 0,
-                rotate: index === 0 ? -6 : 5,
-              }}
-              transition={{ duration: 0.85, delay: 0.2 + index * 0.12, ease: EASE }}
-            >
-              <MediaImage
-                media={media}
-                className="recap-chapter__extra-image"
-                eager
-              />
-            </motion.figure>
-          ))}
         </div>
-      )}
-
-      <span className="recap-chapter__ghost" aria-hidden="true">
-        {slide.chapter}
-      </span>
-
-      <div className="recap-chapter__content">
-        <motion.p
-          className="recap-chapter__kicker"
-          {...riseProps(reducedMotion, 0.1, 20)}
-        >
-          <span>{slide.chapter}</span>
-          {slide.label}
-        </motion.p>
-        <h2 className="recap-chapter__title">
-          <span>
-            <motion.span
-              className="recap-chapter__title-inner"
-              initial={reducedMotion ? false : { y: '110%' }}
-              animate={{ y: '0%' }}
-              transition={{ duration: 0.9, delay: 0.12, ease: EASE }}
-            >
-              {slide.title}
-            </motion.span>
-          </span>
-        </h2>
-        <motion.p
-          className="recap-chapter__copy"
-          {...riseProps(reducedMotion, 0.32, 22)}
-        >
-          {slide.tone === 'pra'
-            ? 'Pra HAKRAB · 28 Desember 2026'
-            : 'Puncak HAKRAB · 29 Desember 2026'}
-        </motion.p>
-      </div>
-    </div>
-  )
-}
-
-function PhotoSlide({
-  slide,
-  reducedMotion,
-}: {
-  slide: PhotoSlideType
-  reducedMotion: boolean
-}) {
-  const { media, variant } = slide
-  const count = `${padNumber(slide.position)} / ${padNumber(slide.total)}`
-
-  if (variant === 'frame') {
-    return (
-      <div className="recap-photo recap-photo--frame">
-        <span className="recap-photo__word" aria-hidden="true">
-          HAKRAB
-        </span>
-        <motion.figure
-          className="recap-photo__print"
-          initial={
-            reducedMotion
-              ? false
-              : { clipPath: 'inset(0 0 100% 0)', rotate: -7, y: 48 }
-          }
-          animate={{ clipPath: 'inset(0 0 0% 0)', rotate: -3, y: 0 }}
-          transition={{ duration: 0.95, ease: EASE }}
-        >
-          <MediaImage
-            media={media}
-            className="recap-photo__img"
-            eager
-            sizes="(max-width: 760px) 78vw, 44vw"
-          />
-        </motion.figure>
-        <div className="recap-photo__caption">
-          <motion.p
-            className="recap-photo__kicker"
-            {...riseProps(reducedMotion, 0.2, 18)}
-          >
-            {slide.kicker}
-          </motion.p>
-          <motion.h2
-            className="recap-photo__headline"
-            {...riseProps(reducedMotion, 0.28, 44)}
-          >
-            {slide.headline}
-          </motion.h2>
-          <span className="recap-photo__count">{count}</span>
-        </div>
-      </div>
-    )
-  }
-
-  if (variant === 'split') {
-    return (
-      <div
-        className={`recap-photo recap-photo--split${
-          slide.position % 2 === 0 ? ' is-flipped' : ''
-        }`}
-      >
-        <motion.div
-          className="recap-photo__split-media"
-          initial={reducedMotion ? false : { clipPath: 'inset(0 0 0 100%)' }}
-          animate={{ clipPath: 'inset(0 0 0 0%)' }}
-          transition={{ duration: 0.9, ease: EASE }}
-        >
-          <motion.div
-            className="recap-photo__split-inner"
-            initial={reducedMotion ? false : { scale: 1.16 }}
-            animate={{ scale: 1 }}
-            transition={{ duration: 1.4, ease: EASE }}
-          >
-            <MediaImage
-              media={media}
-              className="recap-photo__img"
-              eager
-              sizes="(max-width: 760px) 100vw, 62vw"
-            />
-          </motion.div>
-        </motion.div>
-        <div className="recap-photo__split-panel">
-          <span className="recap-photo__split-index" aria-hidden="true">
-            {padNumber(slide.position)}
-          </span>
-          <motion.p
-            className="recap-photo__kicker"
-            {...riseProps(reducedMotion, 0.2, 18)}
-          >
-            {slide.kicker}
-          </motion.p>
-          <motion.h2
-            className="recap-photo__headline"
-            {...riseProps(reducedMotion, 0.28, 44)}
-          >
-            {slide.headline}
-          </motion.h2>
-          <span className="recap-photo__count">{count}</span>
-        </div>
-      </div>
-    )
-  }
-
-  if (variant === 'poster') {
-    const words = slide.headline.replace(/\.$/, '').split(' ')
-    const mid = Math.ceil(words.length / 2)
-    const topLine = words.slice(0, mid).join(' ').toUpperCase()
-    const bottomLine =
-      words.slice(mid).join(' ').toUpperCase() || slide.kicker.toUpperCase()
-
-    return (
-      <div className="recap-photo recap-photo--poster">
-        <motion.h2
-          className="recap-photo__poster-title recap-photo__poster-title--top"
-          initial={reducedMotion ? false : { opacity: 0, y: -40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.75, ease: EASE }}
-        >
-          {topLine}
-        </motion.h2>
-        <motion.figure
-          className="recap-photo__poster-print"
-          initial={
-            reducedMotion
-              ? false
-              : { opacity: 0, scale: 0.88, rotate: 4 }
-          }
-          animate={{ opacity: 1, scale: 1, rotate: -2 }}
-          transition={{ duration: 0.9, delay: 0.08, ease: EASE }}
-        >
-          <MediaImage
-            media={media}
-            className="recap-photo__img"
-            eager
-            sizes="(max-width: 760px) 86vw, 54vw"
-          />
-        </motion.figure>
-        <motion.h2
-          className="recap-photo__poster-title recap-photo__poster-title--bottom"
-          initial={reducedMotion ? false : { opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.75, delay: 0.12, ease: EASE }}
-        >
-          {bottomLine}
-        </motion.h2>
-        <div className="recap-photo__poster-meta">
-          <span>{slide.kicker}</span>
-          <span>{count}</span>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="recap-photo recap-photo--hero">
-      <motion.div
-        className="recap-photo__bg"
-        initial={reducedMotion ? false : { scale: 1.14, opacity: 0.55 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 1.5, ease: EASE }}
-      >
-        <MediaImage
-          media={media}
-          className="recap-photo__img"
-          eager
-          sizes="100vw"
-        />
-      </motion.div>
-      <div className="recap-photo__shade" aria-hidden="true" />
-      <div className="recap-photo__top">
-        <p className="recap-photo__kicker">{slide.kicker}</p>
-        <span className="recap-photo__count">{count}</span>
-      </div>
-      <motion.h2
-        className="recap-photo__headline recap-photo__headline--hero"
-        {...riseProps(reducedMotion, 0.18, 56)}
-      >
-        {slide.headline}
-      </motion.h2>
-    </div>
-  )
-}
-
-function VideoSlide({
-  slide,
-  reducedMotion,
-  onSkip,
-  onEnded,
-}: {
-  slide: VideoSlideType
-  reducedMotion: boolean
-  onSkip: () => void
-  onEnded: () => void
-}) {
-  const videoRef = useRef<HTMLVideoElement>(null)
-
-  useEffect(() => {
-    const video = videoRef.current
-    if (!video) return
-    video.muted = true
-    const promise = video.play()
-    if (promise) promise.catch(() => undefined)
-    return () => {
-      video.pause()
-    }
-  }, [slide.key])
-
-  return (
-    <div className="recap-video">
-      <video
-        ref={videoRef}
-        className="recap-video__media"
-        src={slide.media.src}
-        poster={slide.media.poster}
-        autoPlay
-        muted
-        playsInline
-        preload="auto"
-        onEnded={onEnded}
-      />
-      <div className="recap-video__shade" aria-hidden="true" />
-      <div className="recap-video__top">
-        <span className="recap-video__chip">
-          <span className="recap-video__pulse" aria-hidden="true" />
-          Video
-        </span>
-        <div className="recap-video__top-right">
-          <span className="recap-photo__count">
-            {padNumber(slide.position)} / {padNumber(slide.total)}
-          </span>
-          <button
-            className="recap-video__skip"
-            type="button"
-            data-recap-interactive
-            onClick={onSkip}
-          >
-            Lewati
-            <ArrowRight size={15} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-      <motion.div
-        className="recap-video__copy"
-        {...riseProps(reducedMotion, 0.15, 30)}
-      >
-        <p className="recap-photo__kicker">{slide.kicker}</p>
-        <h2 className="recap-video__headline">{slide.headline}</h2>
-      </motion.div>
-    </div>
-  )
-}
-
-function ClosingSlide({
-  slide,
-  reducedMotion,
-  puncakLoading,
-  puncakError,
-  onRetryPuncak,
-  onClose,
-  onRestart,
-}: {
-  slide: ClosingSlideType
-  reducedMotion: boolean
-  puncakLoading: boolean
-  puncakError: boolean
-  onRetryPuncak: () => void
-  onClose: () => void
-  onRestart: () => void
-}) {
-  return (
-    <div className="recap-closing">
-      {slide.media && (
-        <motion.figure
-          className="recap-closing__media"
-          initial={
-            reducedMotion ? false : { opacity: 0, scale: 1.12, y: 36 }
-          }
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 1.05, ease: EASE }}
-        >
-          <MediaImage
-            media={slide.media}
-            className="recap-closing__image"
-            eager
-            sizes="(max-width: 760px) 88vw, 40vw"
-          />
-        </motion.figure>
-      )}
-
-      <span className="recap-closing__year" aria-hidden="true">
-        2026
-      </span>
-
-      <div className="recap-closing__content">
-        <motion.p
-          className="recap-closing__kicker"
-          {...riseProps(reducedMotion, 0.1, 18)}
-        >
-          One generation · One journey
-        </motion.p>
-        <motion.h2
-          className="recap-closing__title"
-          {...riseProps(reducedMotion, 0.18, 44)}
-        >
-          <span>ALGORION</span>
-          <span className="recap-closing__title-outline">IV</span>
-        </motion.h2>
-        <motion.p
-          className="recap-closing__copy"
-          {...riseProps(reducedMotion, 0.28, 22)}
-        >
-          And just like that, a chapter becomes a memory. Countless moments,
-          one generation.
-        </motion.p>
-        <motion.div
-          className="recap-closing__actions"
-          data-recap-interactive
-          {...riseProps(reducedMotion, 0.38, 22)}
-        >
-          <button
-            className="recap-btn recap-btn--primary"
-            type="button"
-            onClick={onClose}
-          >
-            Kembali ke halaman utama
-          </button>
-          <button
-            className="recap-btn recap-btn--ghost"
-            type="button"
-            onClick={onRestart}
-          >
-            <RotateCcw size={15} aria-hidden="true" />
-            Ulangi recap
-          </button>
-        </motion.div>
-        {puncakLoading && (
-          <p className="recap-closing__status" role="status">
-            Memuat dokumentasi Puncak...
+        {import.meta.env.DEV && slide.placeholder && (
+          <p className="wrapped-stats__placeholder" role="note">
+            {slide.placeholder}
           </p>
         )}
-        {puncakError && (
-          <button
-            className="recap-closing__retry"
-            type="button"
-            data-recap-interactive
-            onClick={onRetryPuncak}
-          >
-            Muat ulang dokumentasi Puncak
-          </button>
-        )}
-      </div>
-    </div>
-  )
-}
+        <Marquee text={slide.marqueeText} />
+      </section>
+    )
+  }
 
-function preloadMedia(media?: RecapMedia) {
-  if (!media) return
-  const src = media.type === 'video' ? media.poster : media.src
-  if (!src) return
-  const image = new Image()
-  if (media.type === 'photo' && media.srcSet) image.srcset = media.srcSet
-  image.src = src
+  return (
+    <section
+      className="wrapped-chapter"
+      aria-labelledby="wrapped-chapter-title"
+    >
+      <div className="wrapped-chapter__shape-field" aria-hidden="true">
+        <span className="wrapped-chapter__disc" />
+        <span className="wrapped-chapter__ribbon" />
+        <span className="wrapped-chapter__star" />
+      </div>
+      <p className="wrapped-chapter__eyebrow wrapped-small">{slide.eyebrow}</p>
+      <h2
+        className="wrapped-chapter__title"
+        id="wrapped-chapter-title"
+        aria-label={slide.lineParts?.join(' ')}
+      >
+        {slide.lineParts?.map((part, index) => (
+          <HeadlineLine
+            className={`wrapped-word wrapped-word--${index === 0 ? 'one' : 'two'}`}
+            key={part}
+            text={part}
+          />
+        ))}
+      </h2>
+      <p className="wrapped-chapter__note wrapped-small">
+        {slide.note}
+      </p>
+      <Marquee text={slide.marqueeText} />
+    </section>
+  )
 }
 
 export function RecapExperience({
-  praPhotos,
-  puncakMedia,
-  puncakLoading,
-  puncakError,
-  onRetryPuncak,
   onClose,
 }: RecapExperienceProps) {
   const reducedMotion = usePrefersReducedMotion()
-  const [chapter, setChapter] = useState(0)
-  const [direction, setDirection] = useState(1)
-  const [closing, setClosing] = useState(false)
+  const slides = useMemo(() => getWrappedSlides(import.meta.env.DEV), [])
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const [interacting, setInteracting] = useState(false)
+  const [musicAvailable, setMusicAvailable] = useState(
+    Boolean(WRAPPED_2026_CONFIG.musicPath),
+  )
+  const [muted, setMuted] = useState(true)
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
+  const audioRef = useRef<HTMLAudioElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
-  const touchStart = useRef<{
+  const pointerStart = useRef<{
     x: number
     y: number
     pointerId: number
+    startedAt: number
+    wasPaused: boolean
   } | null>(null)
+  const holdTimer = useRef<number | null>(null)
+  const holdTriggered = useRef(false)
+  const musicStarted = useRef(false)
+  const musicPlaying = useRef(false)
 
-  const slides = useMemo(
-    () => buildRecapSlides({ praPhotos, puncakMedia }),
-    [praPhotos, puncakMedia],
-  )
-
+  const slide = slides[activeIndex] ?? slides[0]
   useEffect(() => {
     if (document.activeElement instanceof HTMLElement) {
       openerRef.current = document.activeElement
     }
-    const scrollY = window.scrollY
-    const scrollbarWidth =
-      window.innerWidth - document.documentElement.clientWidth
+
     const root = document.documentElement
     const body = document.body
+    const appRoot = document.getElementById('root')
     const previous = {
       htmlOverflow: root.style.overflow,
       bodyOverflow: body.style.overflow,
       htmlOverscroll: root.style.overscrollBehavior,
-      bodyPaddingRight: body.style.paddingRight,
-      appInert: document.getElementById('root')?.inert ?? false,
-      appAriaHidden:
-        document.getElementById('root')?.getAttribute('aria-hidden') ?? null,
+      appInert: appRoot?.inert ?? false,
+      appAriaHidden: appRoot?.getAttribute('aria-hidden') ?? null,
     }
-    const appRoot = document.getElementById('root')
-
     root.style.overflow = 'hidden'
     root.style.overscrollBehavior = 'none'
     body.style.overflow = 'hidden'
-    if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`
     if (appRoot) {
       appRoot.inert = true
       appRoot.setAttribute('aria-hidden', 'true')
@@ -684,7 +354,6 @@ export function RecapExperience({
       root.style.overflow = previous.htmlOverflow
       root.style.overscrollBehavior = previous.htmlOverscroll
       body.style.overflow = previous.bodyOverflow
-      body.style.paddingRight = previous.bodyPaddingRight
       if (appRoot) {
         appRoot.inert = previous.appInert
         if (previous.appAriaHidden === null) {
@@ -693,74 +362,137 @@ export function RecapExperience({
           appRoot.setAttribute('aria-hidden', previous.appAriaHidden)
         }
       }
-      if (window.scrollY !== scrollY) {
-        window.scrollTo({ top: scrollY, left: 0, behavior: 'instant' })
-      }
       openerRef.current?.focus()
     }
   }, [])
 
-  const closeExperience = useCallback(() => {
-    if (closing) return
-    if (reducedMotion) {
-      onClose()
-      return
-    }
-    setClosing(true)
-  }, [closing, onClose, reducedMotion])
-
-  const activeChapter = Math.min(chapter, slides.length - 1)
-
-  const moveChapter = useCallback(
+  const moveSlide = useCallback(
     (delta: -1 | 1) => {
-      setChapter((current) => {
-        const base = Math.min(current, slides.length - 1)
-        const next = Math.max(
-          0,
-          Math.min(slides.length - 1, base + delta),
-        )
-        if (next !== base) setDirection(delta)
-        return next
-      })
+      setActiveIndex((current) =>
+        Math.max(0, Math.min(slides.length - 1, current + delta)),
+      )
     },
     [slides.length],
   )
 
-  const goToChapter = useCallback(
+  const goToSlide = useCallback(
     (index: number) => {
-      setChapter((current) => {
-        if (index === current) return current
-        setDirection(index > current ? 1 : -1)
-        return Math.max(0, Math.min(slides.length - 1, index))
-      })
+      setActiveIndex(Math.max(0, Math.min(slides.length - 1, index)))
     },
     [slides.length],
   )
+
+  const startMusic = useCallback(() => {
+    musicStarted.current = true
+    if (!WRAPPED_2026_CONFIG.musicPath) return
+    let audio = audioRef.current
+    if (!audio) {
+      audio = new Audio(WRAPPED_2026_CONFIG.musicPath)
+      audio.loop = true
+      audio.volume = 0.32
+      audio.addEventListener(
+        'error',
+        () => {
+          musicPlaying.current = false
+          setMusicAvailable(false)
+          setMuted(true)
+        },
+        { once: true },
+      )
+      audioRef.current = audio
+    }
+    audio.muted = false
+    setMuted(false)
+    musicPlaying.current = true
+    void audio.play().catch(() => {
+      musicPlaying.current = false
+      setMusicAvailable(false)
+      setMuted(true)
+    })
+  }, [])
+  const startFirstSlide = useCallback(() => {
+    startMusic()
+    moveSlide(1)
+  }, [moveSlide, startMusic])
 
   useEffect(() => {
-    preloadMedia(slideMedia(slides[activeChapter + 1]))
-    preloadMedia(slideMedia(slides[activeChapter - 1]))
-  }, [activeChapter, slides])
+    if (reducedMotion || paused || interacting || !slide?.durationMs) return
+    if (activeIndex === slides.length - 1) return
+    const timer = window.setTimeout(
+      () => moveSlide(1),
+      slide.durationMs,
+    )
+    return () => window.clearTimeout(timer)
+  }, [
+    activeIndex,
+    interacting,
+    moveSlide,
+    paused,
+    reducedMotion,
+    slide,
+    slides.length,
+  ])
+
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio) return
+    if (paused || muted || !musicStarted.current) {
+      audio.pause()
+      musicPlaying.current = false
+      return
+    }
+    if (!musicPlaying.current) {
+      musicPlaying.current = true
+      void audio.play().catch(() => {
+        musicPlaying.current = false
+        setMusicAvailable(false)
+        setMuted(true)
+      })
+    }
+  }, [muted, paused])
+
+  useEffect(
+    () => () => {
+      if (holdTimer.current !== null) {
+        window.clearTimeout(holdTimer.current)
+      }
+      audioRef.current?.pause()
+    },
+    [],
+  )
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault()
-      closeExperience()
-    } else if (event.key === 'ArrowRight') {
+      onClose()
+      return
+    }
+    if (event.key === 'ArrowRight') {
       event.preventDefault()
-      moveChapter(1)
-    } else if (event.key === 'ArrowLeft') {
+      startMusic()
+      moveSlide(1)
+      return
+    }
+    if (event.key === 'ArrowLeft') {
       event.preventDefault()
-      moveChapter(-1)
-    } else if (event.key === 'Tab') {
+      moveSlide(-1)
+      return
+    }
+    if (event.key === ' ') {
+      if (event.target instanceof HTMLButtonElement) return
+      event.preventDefault()
+      setPaused((value) => !value)
+      return
+    }
+    if (event.key === 'Tab') {
       const focusable = Array.from(
         dialogRef.current?.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), a[href], video[controls], [tabindex]:not([tabindex="-1"])',
+          'button:not(:disabled), [href], video[controls], [tabindex]:not([tabindex="-1"])',
         ) ?? [],
       ).filter((element) => element.getClientRects().length > 0)
-      if (!focusable.length) return
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
+      if (!first || !last) return
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault()
         last.focus()
@@ -771,192 +503,235 @@ export function RecapExperience({
     }
   }
 
-  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (isInteractiveTarget(event.target)) return
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (isInteractiveTarget(event.target)) {
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-wrapped-pause]')
+      ) {
+        setInteracting(true)
+      }
+      return
+    }
     if (event.pointerType === 'mouse' && event.button !== 0) return
-    touchStart.current = {
+    holdTriggered.current = false
+    pointerStart.current = {
       x: event.clientX,
       y: event.clientY,
       pointerId: event.pointerId,
+      startedAt: performance.now(),
+      wasPaused: paused,
     }
+    holdTimer.current = window.setTimeout(() => {
+      holdTriggered.current = true
+      setPaused(true)
+    }, HOLD_DELAY)
   }
 
-  const onPointerUp = (event: ReactPointerEvent<HTMLElement>) => {
-    const start = touchStart.current
-    touchStart.current = null
+  const handlePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (holdTimer.current !== null) {
+      window.clearTimeout(holdTimer.current)
+      holdTimer.current = null
+    }
+    setInteracting(false)
+    const start = pointerStart.current
+    pointerStart.current = null
     if (!start || start.pointerId !== event.pointerId) return
-    if (isInteractiveTarget(event.target)) return
-    const deltaX = event.clientX - start.x
-    const deltaY = event.clientY - start.y
-    if (Math.abs(deltaX) >= 56 && Math.abs(deltaX) > Math.abs(deltaY)) {
-      moveChapter(deltaX < 0 ? 1 : -1)
+    if (holdTriggered.current) {
+      setPaused(start.wasPaused)
+      holdTriggered.current = false
       return
     }
-    if (Math.abs(deltaX) < 12 && Math.abs(deltaY) < 12) {
-      const rect = event.currentTarget.getBoundingClientRect()
-      if (event.clientX < rect.left + rect.width / 2) moveChapter(-1)
-      else moveChapter(1)
+
+    const deltaX = event.clientX - start.x
+    const deltaY = event.clientY - start.y
+    if (Math.abs(deltaX) > 48 && Math.abs(deltaX) > Math.abs(deltaY)) {
+      startMusic()
+      moveSlide(deltaX < 0 ? 1 : -1)
+      return
+    }
+    if (
+      Math.abs(deltaX) < 12 &&
+      Math.abs(deltaY) < 12 &&
+      performance.now() - start.startedAt < HOLD_DELAY
+    ) {
+      startMusic()
+      const bounds = event.currentTarget.getBoundingClientRect()
+      moveSlide(event.clientX < bounds.left + bounds.width / 2 ? -1 : 1)
     }
   }
 
-  const slide = slides[activeChapter] ?? slides[0]
-  if (!slide) return null
-
-  const isLast = activeChapter === slides.length - 1
-  const handleVideoEnded = () => {
-    if (!isLast) moveChapter(1)
+  const handlePointerCancel = () => {
+    if (holdTimer.current !== null) {
+      window.clearTimeout(holdTimer.current)
+      holdTimer.current = null
+    }
+    pointerStart.current = null
+    setInteracting(false)
+    if (holdTriggered.current) setPaused(false)
+    holdTriggered.current = false
   }
 
+  if (!slide) return null
+
   return createPortal(
-    <motion.div
+    <div
       ref={dialogRef}
-      className={`recap-experience recap-experience--${slide.theme}${
-        closing ? ' is-closing' : ''
-      }`}
+      className="wrapped-experience"
       role="dialog"
       aria-modal="true"
-      aria-label="ALGORION RECAP 2026"
+      aria-label={WRAPPED_2026_CONFIG.title}
+      tabIndex={-1}
+      data-paused={paused || interacting}
       onKeyDown={handleKeyDown}
-      initial={
-        reducedMotion
-          ? false
-          : {
-              opacity: 0,
-              scale: 0.97,
-              clipPath: 'inset(6% 6% 6% 6% round 30px)',
-            }
-      }
-      animate={{
-        opacity: closing ? 0 : 1,
-        scale: closing ? 1.03 : 1,
-        clipPath: closing
-          ? 'inset(4% 4% 4% 4% round 24px)'
-          : 'inset(0% 0% 0% 0% round 0px)',
-      }}
-      transition={{
-        duration: reducedMotion ? 0 : closing ? 0.22 : 0.6,
-        ease: closing ? CLOSE_EASE : EASE,
-      }}
-      onAnimationComplete={() => {
-        if (closing) onClose()
-      }}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
     >
-      <header className="recap__topbar">
-        <span className="recap__brand">
-          ALGORION <b>IV</b>
-        </span>
-        <nav className="recap__progress" aria-label="Posisi recap">
-          {slides.map((item, index) => (
-            <button
-              key={item.key}
-              className={`recap__progress-step${
-                index <= activeChapter ? ' is-passed' : ''
-              }${index === activeChapter ? ' is-current' : ''}`}
-              type="button"
-              aria-label={`Buka slide ${index + 1} dari ${slides.length}`}
-              aria-current={index === activeChapter ? 'step' : undefined}
-              onClick={() => goToChapter(index)}
-            >
-              <span className="recap__progress-bar" aria-hidden="true" />
-            </button>
-          ))}
-        </nav>
-        <button
-          ref={closeRef}
-          className="recap__close"
-          type="button"
-          aria-label="Tutup ALGORION RECAP"
-          onClick={closeExperience}
-        >
-          <X size={18} aria-hidden="true" />
-          <span>Tutup</span>
-        </button>
-      </header>
-
-      <main
-        className="recap__stage"
-        onPointerDown={onPointerDown}
-        onPointerUp={onPointerUp}
-        onPointerCancel={() => {
-          touchStart.current = null
-        }}
+      <div
+        className={`wrapped-backdrop wrapped-backdrop--${slide.id}`}
+        aria-hidden="true"
       >
-        <AnimatePresence mode="wait" initial={false} custom={direction}>
-          <motion.article
-            key={slide.key}
-            className={`recap__slide recap__slide--${slide.kind}`}
-            custom={direction}
-            aria-label={`Slide ${activeChapter + 1} dari ${slides.length}`}
-            initial={
-              reducedMotion
-                ? { opacity: 0 }
-                : { opacity: 0, x: direction * 46, scale: 1.02 }
-            }
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={
-              reducedMotion
-                ? { opacity: 0 }
-                : { opacity: 0, x: direction * -32, scale: 0.985 }
-            }
-            transition={{ duration: reducedMotion ? 0 : 0.42, ease: EASE }}
+        <span />
+        <span />
+        <span />
+      </div>
+      <div
+        className={`wrapped-frame wrapped-frame--${slide.id}`}
+        data-reduced-motion={reducedMotion}
+      >
+        <header className="wrapped-chrome">
+          <nav
+            className="wrapped-progress"
+            aria-label={WRAPPED_2026_CONFIG.copy.progressLabel}
           >
-            {slide.kind === 'cover' && (
-              <CoverSlide slide={slide} reducedMotion={reducedMotion} />
-            )}
-            {slide.kind === 'chapter' && (
-              <ChapterSlide slide={slide} reducedMotion={reducedMotion} />
-            )}
-            {slide.kind === 'photo' && (
-              <PhotoSlide slide={slide} reducedMotion={reducedMotion} />
-            )}
-            {slide.kind === 'video' && (
-              <VideoSlide
-                slide={slide}
-                reducedMotion={reducedMotion}
-                onSkip={() => moveChapter(1)}
-                onEnded={handleVideoEnded}
-              />
-            )}
-            {slide.kind === 'closing' && (
-              <ClosingSlide
-                slide={slide}
-                reducedMotion={reducedMotion}
-                puncakLoading={puncakLoading}
-                puncakError={puncakError}
-                onRetryPuncak={onRetryPuncak}
-                onClose={closeExperience}
-                onRestart={() => {
-                  setDirection(-1)
-                  setChapter(0)
-                }}
-              />
-            )}
-          </motion.article>
-        </AnimatePresence>
-      </main>
+            {slides.map((item, index) => (
+              <button
+                className="wrapped-progress__segment"
+                key={item.id}
+                type="button"
+                aria-label={WRAPPED_2026_CONFIG.copy.progressSlideLabel
+                  .replace('{index}', String(index + 1))
+                  .replace('{title}', item.title)}
+                aria-current={index === activeIndex ? 'step' : undefined}
+                onClick={() => goToSlide(index)}
+              >
+                <span
+                  className="wrapped-progress__fill"
+                  data-state={
+                    index < activeIndex
+                      ? 'passed'
+                      : index === activeIndex
+                        ? 'current'
+                        : 'upcoming'
+                  }
+                  style={
+                    slide.durationMs
+                      ? { animationDuration: `${slide.durationMs}ms` }
+                      : { animation: 'none', transform: 'scaleX(1)' }
+                  }
+                />
+              </button>
+            ))}
+          </nav>
+          <div className="wrapped-chrome__row">
+            <p className="wrapped-chrome__brand">
+              {WRAPPED_2026_CONFIG.copy.brand}{' '}
+              <span>{WRAPPED_2026_CONFIG.copy.year}</span>
+            </p>
+            <div className="wrapped-chrome__actions">
+              <button
+                className="wrapped-chrome__button"
+                type="button"
+                aria-label={
+                  paused
+                    ? WRAPPED_2026_CONFIG.copy.resumeAriaLabel
+                    : WRAPPED_2026_CONFIG.copy.pauseAriaLabel
+                }
+                aria-pressed={paused}
+                onClick={() => setPaused((value) => !value)}
+              >
+                <ControlIcon name={paused ? 'play' : 'pause'} />
+              </button>
+              {musicAvailable && (
+                <button
+                  className="wrapped-chrome__button"
+                  type="button"
+                  aria-label={
+                    muted
+                      ? WRAPPED_2026_CONFIG.copy.unmuteAriaLabel
+                      : WRAPPED_2026_CONFIG.copy.muteAriaLabel
+                  }
+                  aria-pressed={!muted}
+                  onClick={() => {
+                    if (muted) startMusic()
+                    else setMuted(true)
+                  }}
+                >
+                  <ControlIcon name={muted ? 'sound-off' : 'sound-on'} />
+                </button>
+              )}
+              <button
+                ref={closeRef}
+                className="wrapped-chrome__close"
+                type="button"
+                aria-label={WRAPPED_2026_CONFIG.copy.closeAriaLabel}
+                onClick={onClose}
+              >
+                <ControlIcon name="close" />
+              </button>
+            </div>
+          </div>
+        </header>
 
-      <footer className="recap__controls">
-        <button
-          className="recap-btn recap-btn--ghost"
-          type="button"
-          disabled={activeChapter === 0}
-          onClick={() => moveChapter(-1)}
+        <div className="wrapped-stage" aria-live="polite">
+          <AnimatePresence mode="sync" initial={false}>
+            <motion.article
+              key={slide.id}
+              className={`wrapped-slide wrapped-slide--${slide.kind}`}
+              initial={reducedMotion ? false : entranceFor(slide.transition)}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                clipPath: settledClipFor(slide.transition),
+              }}
+              exit={
+                reducedMotion
+                  ? { opacity: 0 }
+                  : exitFor(slide.transition)
+              }
+              transition={{
+                duration: reducedMotion ? 0 : 0.62,
+                ease: EASE,
+              }}
+            >
+              <WrappedSlideContent
+                slide={slide}
+                onStart={startFirstSlide}
+              />
+            </motion.article>
+          </AnimatePresence>
+        </div>
+        <svg
+          className="wrapped-grain"
+          aria-hidden="true"
+          focusable="false"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
         >
-          <ArrowLeft size={16} aria-hidden="true" />
-          Sebelumnya
-        </button>
-        {!isLast && (
-          <button
-            className="recap-btn recap-btn--primary"
-            type="button"
-            onClick={() => moveChapter(1)}
-          >
-            Selanjutnya
-            <ArrowRight size={16} aria-hidden="true" />
-          </button>
-        )}
-      </footer>
-    </motion.div>,
+          <filter id="wrapped-noise">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.82"
+              numOctaves="2"
+              stitchTiles="stitch"
+            />
+            <feColorMatrix type="saturate" values="0" />
+          </filter>
+          <rect width="100%" height="100%" filter="url(#wrapped-noise)" />
+        </svg>
+      </div>
+    </div>,
     document.body,
   )
 }

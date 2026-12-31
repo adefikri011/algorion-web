@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RecapMedia } from '../types/media'
+import { WRAPPED_2026_CONFIG } from '../data/wrapped2026'
 
 export type PuncakMedia = RecapMedia & {
   type: 'photo' | 'video'
@@ -14,8 +15,6 @@ type PuncakResponse = {
   retry: () => Promise<void>
 }
 
-const PUNCAK_URL = 'https://photos.algorion.me/puncak.json'
-
 function isLocalHost() {
   return (
     typeof window !== 'undefined' &&
@@ -28,7 +27,9 @@ function resolvePuncakEndpoint(): string {
   const configured = import.meta.env.VITE_PUNCAK_URL as string | undefined
   if (configured) return configured
   // Saat dev, worker R2 belum mengizinkan origin localhost, jadi pakai proxy Vite.
-  return isLocalHost() ? '/puncak.json' : PUNCAK_URL
+  return isLocalHost()
+    ? WRAPPED_2026_CONFIG.media.puncakManifest
+    : WRAPPED_2026_CONFIG.puncakEndpoint
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
