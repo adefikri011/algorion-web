@@ -6,8 +6,35 @@ export type WrappedSlideKind =
   | 'stats'
   | 'chapter'
   | 'collage'
-  | 'video'
   | 'polaroid'
+  | 'quiz'
+  | 'top-moments'
+  | 'superlatives'
+  | 'closing'
+
+export type WrappedQuizData = {
+  question: string
+  options: [string, string, string]
+  answerIndex: number
+}
+
+export type WrappedStatsData = {
+  value: number
+  label: string
+  source: string
+}
+
+export type WrappedTopMoment = {
+  rank: 1 | 2 | 3 | 4 | 5
+  title: string
+  photoId: string
+}
+
+export type WrappedSuperlative = {
+  category: string
+  name: string
+  photoId?: string
+}
 
 export type WrappedSlideConfig = {
   id: string
@@ -65,6 +92,42 @@ export const praPhotos: RecapMedia[] = Object.entries(praPhotoFiles)
     }
   })
 
+const wrappedQuiz = null as WrappedQuizData | null
+const wrappedStats = null as WrappedStatsData | null
+const wrappedTopMoments = null as WrappedTopMoment[] | null
+const wrappedSuperlatives = null as WrappedSuperlative[] | null
+const wrappedQuizReady =
+  wrappedQuiz !== null &&
+  wrappedQuiz.question.trim().length > 0 &&
+  wrappedQuiz.options.every((option) => option.trim().length > 0) &&
+  Number.isInteger(wrappedQuiz.answerIndex) &&
+  wrappedQuiz.answerIndex >= 0 &&
+  wrappedQuiz.answerIndex < wrappedQuiz.options.length
+const wrappedStatsReady =
+  wrappedStats !== null &&
+  Number.isSafeInteger(wrappedStats.value) &&
+  wrappedStats.value >= 0 &&
+  wrappedStats.value <= 999 &&
+  wrappedStats.label.trim().length > 0 &&
+  wrappedStats.source.trim().length > 0
+const wrappedMomentRanks = new Set(
+  wrappedTopMoments?.map((moment) => moment.rank),
+)
+const expectedMomentRanks: WrappedTopMoment['rank'][] = [1, 2, 3, 4, 5]
+const wrappedTopMomentsReady = Boolean(
+  wrappedTopMoments &&
+    wrappedTopMoments.length === 5 &&
+    wrappedMomentRanks.size === 5 &&
+    wrappedTopMoments.every((moment) => moment.title.trim().length > 0) &&
+    expectedMomentRanks.every((rank) => wrappedMomentRanks.has(rank)),
+)
+const wrappedSuperlativesReady = Boolean(
+  (wrappedSuperlatives?.length ?? 0) > 0 &&
+  wrappedSuperlatives?.every(
+    (entry) => entry.category.trim().length > 0 && entry.name.trim().length > 0,
+  ),
+)
+
 export const WRAPPED_2026_CONFIG = {
   title: 'Algorion HAKRAB Wrapped 2026',
   copy: {
@@ -84,12 +147,42 @@ export const WRAPPED_2026_CONFIG = {
     unmuteAriaLabel: 'Nyalakan musik',
     introPrompt: 'Cerita HAKRAB, dimulai dari sini',
     statsLabel: 'Angka HAKRAB belum tersedia',
+    statsSourceLabel: 'Sumber: {source}',
+    statsValueLabel: '{value} {label}. Sumber: {source}',
     mediaActionLabel: 'Foto {index} dari {total}. Tampilkan foto berikutnya.',
     finishedEyebrow: 'ALGORION IV · HAKRAB 2026',
     finishedTitle: 'HAKRAB 2026',
     finishedTitleAccent: 'telah selesai',
-    finishedCopy: 'Tonton video Puncak dan lihat foto Pra serta Puncak HAKRAB.',
+    finishedCopy: 'Lihat foto Pra dan Puncak HAKRAB.',
     finishedCta: 'Buka Wrapped',
+    saveLabel: 'Simpan PNG',
+    shareLabel: 'Bagikan',
+    repeatLabel: 'Ulangi Wrapped',
+    exportError: 'Gambar Wrapped gagal dibuat. Coba lagi.',
+    imageLongPressHint: 'Tekan lama gambar untuk menyimpannya.',
+    quizCorrectLabel: 'Betul.',
+    quizAnswerLabel: 'Jawaban yang tepat:',
+    momentPhotoEmptyLabel: 'Foto untuk momen ini belum tersedia.',
+    momentPreviousLabel: 'Momen sebelumnya',
+    momentNextLabel: 'Momen berikutnya',
+    momentProgressLabel: 'Momen {current} dari {total}',
+    superlativeRevealLabel: 'Tampilkan nama untuk {category}',
+    superlativeNextLabel: 'Tampilkan kategori berikutnya',
+    superlativeCardPrompt: 'Buka kartunya',
+    superlativeNextHint: 'Ketuk lagi untuk kategori berikutnya.',
+    superlativeProgressLabel: 'Kategori {current} dari {total}',
+    photoUnavailableLabel: 'Foto Pra HAKRAB belum tersedia.',
+    previewBackLabel: 'Kembali',
+    previewAlt: 'Kartu foto HAKRAB siap disimpan atau dibagikan',
+    exportPreparingLabel: 'Menyiapkan PNG.',
+    exportSharedLabel: 'PNG siap dibagikan.',
+    exportCancelledLabel: 'Berbagi dibatalkan. PNG tetap bisa disimpan.',
+    exportFallbackLabel: 'Fitur berbagi tidak tersedia. Unduhan PNG dimulai.',
+    exportDownloadedLabel: 'Unduhan PNG dimulai.',
+    shareCardHeading: 'HAKRAB',
+    shareCardPraLabel: 'PRA HAKRAB',
+    shareCardPeakLabel: 'PUNCAK HAKRAB',
+    shareCardCaption: 'Kenangan HAKRAB Algorion',
   },
   musicPath: '/everything_u_are.mp3',
   puncakEndpoint: 'https://photos.algorion.me/puncak.json',
@@ -126,7 +219,7 @@ export const WRAPPED_2026_CONFIG = {
       durationMs: 6000,
       transition: 'ribbon',
       implemented: true,
-      dataReady: false,
+      dataReady: wrappedStatsReady,
       placeholder: '[TODO: data angka riil]',
     },
     {
@@ -156,17 +249,15 @@ export const WRAPPED_2026_CONFIG = {
       dataReady: praPhotos.length >= 5,
     },
     {
-      id: 'peak-video',
-      kind: 'video',
-      title: 'Video Puncak',
-      eyebrow: 'PUNCAK HAKRAB 2026',
-      note: 'Video Puncak belum tersedia.',
-      loadingLabel: 'Memuat video Puncak.',
-      errorLabel: 'Video Puncak gagal dimuat.',
-      retryLabel: 'Coba muat ulang',
+      id: 'peak-chapter',
+      kind: 'chapter',
+      title: 'Puncak HAKRAB',
+      eyebrow: 'HARI PUNCAK',
+      lineParts: ['HARI', 'PUNCAK'],
+      note: 'Puncak HAKRAB',
       marqueeText: 'PUNCAK HAKRAB / 2026',
-      durationMs: 8000,
-      transition: 'circle',
+      durationMs: 5000,
+      transition: 'blocks',
       implemented: true,
       dataReady: true,
     },
@@ -186,62 +277,54 @@ export const WRAPPED_2026_CONFIG = {
       dataReady: true,
     },
     {
-      id: 'peak-chapter',
-      kind: 'chapter',
-      title: 'Puncak HAKRAB',
-      eyebrow: 'HARI PUNCAK',
-      lineParts: ['HARI', 'PUNCAK'],
-      note: 'Puncak HAKRAB',
-      marqueeText: 'PUNCAK HAKRAB / 2026',
-      durationMs: 5000,
+      id: 'quiz',
+      kind: 'quiz',
+      title: 'Kuis HAKRAB',
+      eyebrow: 'JAWAB DULU',
+      placeholder: '[TODO: pertanyaan, tiga pilihan, dan jawaban benar]',
+      durationMs: null,
+      transition: 'zoom',
+      implemented: true,
+      dataReady: wrappedQuizReady,
+    },
+    {
+      id: 'top-moments',
+      kind: 'top-moments',
+      title: 'Momen HAKRAB',
+      eyebrow: 'URUTAN MOMEN',
+      placeholder: '[TODO: lima momen dan urutannya]',
+      durationMs: 8000,
+      transition: 'circle',
+      implemented: true,
+      dataReady: wrappedTopMomentsReady,
+    },
+    {
+      id: 'superlatives',
+      kind: 'superlatives',
+      title: 'Paling di HAKRAB',
+      eyebrow: 'SUPERLATIF HAKRAB',
+      placeholder: '[TODO: kategori dan nama anggota yang disepakati]',
+      durationMs: 7000,
+      transition: 'ribbon',
+      implemented: true,
+      dataReady: wrappedSuperlativesReady,
+    },
+    {
+      id: 'closing',
+      kind: 'closing',
+      title: 'Foto HAKRAB',
+      eyebrow: 'ALGORION · HAKRAB 2026',
+      marqueeText: 'PRA HAKRAB / PUNCAK HAKRAB',
+      durationMs: null,
       transition: 'blocks',
       implemented: true,
       dataReady: true,
     },
-    {
-      id: 'quiz',
-      kind: 'chapter',
-      title: 'Kuis',
-      durationMs: null,
-      transition: 'zoom',
-      implemented: false,
-      dataReady: false,
-      placeholder: '[TODO: pertanyaan dan pilihan kuis]',
-    },
-    {
-      id: 'top-moments',
-      kind: 'chapter',
-      title: 'Top 5 momen',
-      durationMs: 8000,
-      transition: 'circle',
-      implemented: false,
-      dataReady: false,
-      placeholder: '[TODO: urutan momen dari data nyata]',
-    },
-    {
-      id: 'superlatives',
-      kind: 'chapter',
-      title: 'Superlatif',
-      durationMs: 7000,
-      transition: 'ribbon',
-      implemented: false,
-      dataReady: false,
-      placeholder: '[TODO: kategori dan nama anggota]',
-    },
-    {
-      id: 'closing',
-      kind: 'chapter',
-      title: 'Simpan kenangan ini',
-      durationMs: null,
-      transition: 'blocks',
-      implemented: false,
-      dataReady: true,
-    },
   ] satisfies WrappedSlideConfig[],
-  stats: null,
-  quiz: null,
-  topMoments: null,
-  superlatives: null,
+  stats: wrappedStats,
+  quiz: wrappedQuiz,
+  topMoments: wrappedTopMoments,
+  superlatives: wrappedSuperlatives,
 }
 
 export function getWrappedSlides(isDevelopment: boolean) {

@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RecapMedia } from '../types/media'
 import { WRAPPED_2026_CONFIG } from '../data/wrapped2026'
 
-export type PuncakMedia = RecapMedia & {
-  type: 'photo' | 'video'
+export type PuncakMedia = Omit<RecapMedia, 'type'> & {
+  type: 'photo'
+  width: number
+  height: number
 }
 
 type PuncakResponse = {
@@ -41,8 +43,7 @@ function parsePuncakGallery(payload: unknown, origin: string): PuncakMedia[] {
 
   return payload.media.flatMap((entry): PuncakMedia[] => {
     if (!isRecord(entry)) return []
-    const { id, type, src, poster, srcSet, alt, width, height } = entry
-    const dimensionsProvided = width !== undefined || height !== undefined
+    const { id, type, src, alt, width, height } = entry
     const hasDimensions =
       typeof width === 'number' &&
       Number.isInteger(width) &&
@@ -53,27 +54,21 @@ function parsePuncakGallery(payload: unknown, origin: string): PuncakMedia[] {
     if (
       typeof id !== 'string' ||
       !/^[0-9a-f-]{36}$/i.test(id) ||
-      (type !== 'photo' && type !== 'video') ||
+      type !== 'photo' ||
       typeof src !== 'string' ||
       typeof alt !== 'string' ||
-      (type === 'photo' && !hasDimensions) ||
-      (dimensionsProvided && !hasDimensions) ||
-      (poster !== undefined && typeof poster !== 'string') ||
-      (srcSet !== undefined && typeof srcSet !== 'string')
+      !hasDimensions
     ) {
       return []
     }
 
     return [{
       id,
-      type,
+      type: 'photo',
       src: new URL(src, origin).toString(),
-      ...(typeof poster === 'string'
-        ? { poster: new URL(poster, origin).toString() }
-        : {}),
-      ...(typeof srcSet === 'string' ? { srcSet } : {}),
       alt,
-      ...(hasDimensions ? { width, height } : {}),
+      width,
+      height,
     }]
   })
 }

@@ -15,7 +15,10 @@ import type { PuncakMedia } from '../hooks/usePuncakMedia'
 import {
   getWrappedSlides,
   WRAPPED_2026_CONFIG,
+  type WrappedQuizData,
   type WrappedSlideConfig,
+  type WrappedSuperlative,
+  type WrappedTopMoment,
   type WrappedTransition,
 } from '../data/wrapped2026'
 import type { RecapMedia } from '../types/media'
@@ -36,7 +39,9 @@ const HOLD_DELAY = 320
 function isInteractiveTarget(target: EventTarget | null) {
   return (
     target instanceof Element &&
-    target.closest('button, a, video, [data-wrapped-interactive]') !== null
+    target.closest(
+      'button, a, [data-wrapped-interactive], .wrapped-closing__preview',
+    ) !== null
   )
 }
 
@@ -122,6 +127,76 @@ function Marquee({ text }: { text?: string }) {
   )
 }
 
+async function createWrappedImage(photo: RecapMedia): Promise<File> {
+  const response = await fetch(photo.src)
+  if (!response.ok) {
+    throw new Error(`Foto Wrapped gagal dimuat: ${response.status}`)
+  }
+  const bitmap = await createImageBitmap(await response.blob())
+  const canvas = document.createElement('canvas')
+  canvas.width = 1080
+  canvas.height = 1920
+  const context = canvas.getContext('2d')
+  if (!context) {
+    bitmap.close()
+    throw new Error('Canvas untuk gambar Wrapped tidak tersedia.')
+  }
+
+  context.fillStyle = '#013f5c'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.fillStyle = '#fff6e0'
+  context.font = '700 48px "Space Grotesk Variable", sans-serif'
+  context.fillText(WRAPPED_2026_CONFIG.copy.brand, 72, 120)
+  context.textAlign = 'right'
+  context.fillStyle = '#c8f542'
+  context.fillText(WRAPPED_2026_CONFIG.copy.year, 1008, 120)
+  context.textAlign = 'left'
+  context.fillStyle = '#fff6e0'
+  context.font = '700 150px "Space Grotesk Variable", sans-serif'
+  context.fillText(WRAPPED_2026_CONFIG.copy.shareCardHeading, 64, 300)
+
+  const photoBox = { x: 64, y: 380, width: 952, height: 1050 }
+  const scale = Math.max(
+    photoBox.width / bitmap.width,
+    photoBox.height / bitmap.height,
+  )
+  const imageWidth = bitmap.width * scale
+  const imageHeight = bitmap.height * scale
+  context.save()
+  context.beginPath()
+  context.rect(photoBox.x, photoBox.y, photoBox.width, photoBox.height)
+  context.clip()
+  context.drawImage(
+    bitmap,
+    photoBox.x + (photoBox.width - imageWidth) / 2,
+    photoBox.y + (photoBox.height - imageHeight) / 2,
+    imageWidth,
+    imageHeight,
+  )
+  context.restore()
+  bitmap.close()
+
+  context.fillStyle = '#f0ad00'
+  context.fillRect(64, 1490, 240, 14)
+  context.fillStyle = '#fff6e0'
+  context.font = '700 56px "Space Grotesk Variable", sans-serif'
+  context.fillText(WRAPPED_2026_CONFIG.copy.shareCardPraLabel, 64, 1610)
+  context.fillText(WRAPPED_2026_CONFIG.copy.shareCardPeakLabel, 64, 1690)
+  context.fillStyle = '#c8f542'
+  context.font = '500 34px "Manrope Variable", sans-serif'
+  context.fillText(WRAPPED_2026_CONFIG.copy.shareCardCaption, 64, 1810)
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((result) => {
+      if (result) resolve(result)
+      else reject(new Error('Browser gagal membuat PNG Wrapped.'))
+    }, 'image/png')
+  })
+  return new File([blob], 'algorion-hakrab-wrapped-2026.png', {
+    type: 'image/png',
+  })
+}
+
 function WrappedPhotoCollage({
   slide,
   praPhotos,
@@ -184,125 +259,6 @@ function WrappedPhotoCollage({
   )
 }
 
-function WrappedPuncakVideo({
-  slide,
-  media,
-  loading,
-  error,
-  onRetry,
-  paused,
-  onSoundChange,
-}: {
-  slide: WrappedSlideConfig
-  media: PuncakMedia[]
-  loading: boolean
-  error: boolean
-  onRetry: () => void
-  paused: boolean
-  onSoundChange: (isAudible: boolean) => void
-}) {
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const wasPlaying = useRef(false)
-  const [videoFailed, setVideoFailed] = useState(false)
-  const video = media.find((item) => item.type === 'video')
-  const titleId = `wrapped-${slide.id}-title`
-
-  useEffect(() => {
-    setVideoFailed(false)
-    onSoundChange(false)
-    return () => onSoundChange(false)
-  }, [onSoundChange, video?.id])
-
-  useEffect(() => {
-    const currentVideo = videoRef.current
-    if (!currentVideo) return
-
-    if (paused) {
-      wasPlaying.current = !currentVideo.paused
-      currentVideo.pause()
-      return
-    }
-
-    if (wasPlaying.current) {
-      wasPlaying.current = false
-      void currentVideo.play().catch(() => setVideoFailed(true))
-    }
-  }, [paused, video?.id, loading, error, videoFailed])
-
-  const reportSound = () => {
-    const currentVideo = videoRef.current
-    onSoundChange(
-      Boolean(
-        currentVideo &&
-          !currentVideo.paused &&
-          !currentVideo.muted &&
-          currentVideo.volume > 0,
-      ),
-    )
-  }
-
-  const showError = error || videoFailed
-  const videoToShow = loading || showError ? undefined : video
-
-  return (
-    <section className="wrapped-video" aria-labelledby={titleId}>
-      {slide.eyebrow && (
-        <p className="wrapped-video__eyebrow wrapped-small">
-          {slide.eyebrow}
-        </p>
-      )}
-      <h2 className="wrapped-video__title" id={titleId}>
-        {slide.title}
-      </h2>
-      {videoToShow ? (
-        <div className="wrapped-video__mask">
-          <video
-            ref={videoRef}
-            className="wrapped-video__player"
-            src={videoToShow.src}
-            poster={videoToShow.poster}
-            width={videoToShow.width}
-            height={videoToShow.height}
-            controls
-            playsInline
-            preload="metadata"
-            aria-label={videoToShow.alt}
-            onPlay={reportSound}
-            onPause={reportSound}
-            onEnded={reportSound}
-            onVolumeChange={reportSound}
-            onError={() => setVideoFailed(true)}
-          />
-        </div>
-      ) : (
-        <div
-          className="wrapped-media-state wrapped-small"
-          role={showError ? 'alert' : 'status'}
-        >
-          {loading ? slide.loadingLabel : showError ? slide.errorLabel : slide.note}
-          {showError && (
-            <button
-              className="wrapped-media-state__retry"
-              type="button"
-              data-wrapped-interactive
-              onClick={() => {
-                if (videoFailed) {
-                  setVideoFailed(false)
-                } else {
-                  onRetry()
-                }
-              }}
-            >
-              {slide.retryLabel}
-            </button>
-          )}
-        </div>
-      )}
-      <Marquee text={slide.marqueeText} />
-    </section>
-  )
-}
-
 function WrappedPolaroidStack({
   slide,
   media,
@@ -316,7 +272,7 @@ function WrappedPolaroidStack({
   error: boolean
   onRetry: () => void
 }) {
-  const photos = media.filter((item) => item.type === 'photo')
+  const photos = media
   const [activeIndex, setActiveIndex] = useState(0)
   const pointerStartX = useRef<number | null>(null)
   const suppressClick = useRef(false)
@@ -324,10 +280,6 @@ function WrappedPolaroidStack({
   const actionLabel = WRAPPED_2026_CONFIG.copy.mediaActionLabel
     .replace('{index}', String(activeIndex + 1))
     .replace('{total}', String(photos.length))
-
-  useEffect(() => {
-    setActiveIndex(0)
-  }, [photos.length])
 
   const movePhoto = (delta: -1 | 1) => {
     if (photos.length < 2) return
@@ -431,6 +383,502 @@ function WrappedPolaroidStack({
   )
 }
 
+function WrappedDataPlaceholder({ slide }: { slide: WrappedSlideConfig }) {
+  const placeholderHeadline =
+    slide.kind === 'quiz'
+      ? '???'
+      : slide.kind === 'top-moments'
+        ? '5 → 1'
+        : 'PALING'
+  const titleId = `wrapped-${slide.id}-title`
+
+  return (
+    <section
+      className={`wrapped-data-slide wrapped-data-slide--${slide.kind}`}
+      aria-labelledby={titleId}
+    >
+      {slide.eyebrow && (
+        <p className="wrapped-data-slide__eyebrow wrapped-small">
+          {slide.eyebrow}
+        </p>
+      )}
+      <h2 className="wrapped-data-slide__headline" id={titleId}>
+        {placeholderHeadline}
+      </h2>
+      <p className="wrapped-data-slide__title">{slide.title}</p>
+      {import.meta.env.DEV && slide.placeholder && (
+        <p className="wrapped-data-slide__todo" role="note">
+          {slide.placeholder}
+        </p>
+      )}
+      <Marquee text={slide.marqueeText} />
+    </section>
+  )
+}
+
+function WrappedQuizSlide({
+  slide,
+  quiz,
+}: {
+  slide: WrappedSlideConfig
+  quiz: WrappedQuizData | null
+}) {
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+  const titleId = `wrapped-${slide.id}-title`
+
+  if (!quiz) return <WrappedDataPlaceholder slide={slide} />
+
+  const isCorrect = selectedIndex === quiz.answerIndex
+
+  return (
+    <section className="wrapped-quiz" aria-labelledby={titleId}>
+      {slide.eyebrow && (
+        <p className="wrapped-quiz__eyebrow wrapped-small">{slide.eyebrow}</p>
+      )}
+      <h2 className="wrapped-quiz__question" id={titleId}>
+        {quiz.question}
+      </h2>
+      <div className="wrapped-quiz__options">
+        {quiz.options.map((option, index) => (
+          <button
+            className="wrapped-quiz__option"
+            key={index}
+            type="button"
+            data-wrapped-interactive
+            aria-pressed={selectedIndex === index}
+            disabled={selectedIndex !== null}
+            onClick={() => setSelectedIndex(index)}
+          >
+            <span aria-hidden="true">{String.fromCharCode(65 + index)}</span>
+            {option}
+          </button>
+        ))}
+      </div>
+      {selectedIndex !== null && (
+        <>
+          <p className="wrapped-quiz__reveal wrapped-small" role="status">
+            {isCorrect
+              ? WRAPPED_2026_CONFIG.copy.quizCorrectLabel
+              : `${WRAPPED_2026_CONFIG.copy.quizAnswerLabel} `}
+            {quiz.options[quiz.answerIndex]}
+          </p>
+          <div className="wrapped-quiz__confetti" aria-hidden="true">
+            {Array.from({ length: 12 }, (_, index) => (
+              <span
+                key={index}
+                style={{ '--confetti-index': index } as CSSProperties}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      <Marquee text={slide.marqueeText} />
+    </section>
+  )
+}
+
+function WrappedTopMomentsSlide({
+  slide,
+  moments,
+  photos,
+  paused,
+}: {
+  slide: WrappedSlideConfig
+  moments: WrappedTopMoment[] | null
+  photos: RecapMedia[]
+  paused: boolean
+}) {
+  const rankedMoments = useMemo(
+    () => [...(moments ?? [])].sort((first, second) => second.rank - first.rank),
+    [moments],
+  )
+  const [activeIndex, setActiveIndex] = useState(0)
+  const moment = rankedMoments[activeIndex]
+  const photo = moment
+    ? photos.find((item) => item.id === moment.photoId)
+    : undefined
+  const titleId = `wrapped-${slide.id}-title`
+  const moveMoment = (delta: -1 | 1) => {
+    setActiveIndex((index) =>
+      Math.max(0, Math.min(rankedMoments.length - 1, index + delta)),
+    )
+  }
+
+  useEffect(() => {
+    if (paused || activeIndex >= rankedMoments.length - 1) return
+    const timer = window.setTimeout(
+      () => setActiveIndex((index) => index + 1),
+      1400,
+    )
+    return () => window.clearTimeout(timer)
+  }, [activeIndex, paused, rankedMoments.length])
+
+  if (rankedMoments.length !== 5) {
+    return <WrappedDataPlaceholder slide={slide} />
+  }
+
+  return (
+    <section
+      className={`wrapped-moments${moment?.rank === 1 ? ' is-final' : ''}`}
+      aria-labelledby={titleId}
+    >
+      {slide.eyebrow && (
+        <p className="wrapped-moments__eyebrow wrapped-small">{slide.eyebrow}</p>
+      )}
+      <p className="wrapped-moments__rank" aria-hidden="true">
+        {moment?.rank}
+      </p>
+      <h2 className="wrapped-moments__title" id={titleId} key={moment?.rank}>
+        {moment?.title}
+      </h2>
+      {photo && (
+        <img
+          className="wrapped-moments__photo"
+          src={photo.src}
+          alt={photo.alt}
+          width={photo.width}
+          height={photo.height}
+          loading="eager"
+          decoding="async"
+        />
+      )}
+      {!photo && (
+        <p className="wrapped-moments__no-photo wrapped-small" role="status">
+          {WRAPPED_2026_CONFIG.copy.momentPhotoEmptyLabel}
+        </p>
+      )}
+      <p className="wrapped-moments__progress wrapped-small" aria-live="polite">
+        {WRAPPED_2026_CONFIG.copy.momentProgressLabel
+          .replace('{current}', String(activeIndex + 1))
+          .replace('{total}', String(rankedMoments.length))}
+      </p>
+      <div className="wrapped-moments__nav">
+        <button
+          type="button"
+          data-wrapped-interactive
+          aria-label={WRAPPED_2026_CONFIG.copy.momentPreviousLabel}
+          disabled={activeIndex === 0}
+          onClick={() => moveMoment(-1)}
+        >
+          ‹
+        </button>
+        <button
+          type="button"
+          data-wrapped-interactive
+          aria-label={WRAPPED_2026_CONFIG.copy.momentNextLabel}
+          disabled={activeIndex === rankedMoments.length - 1}
+          onClick={() => moveMoment(1)}
+        >
+          ›
+        </button>
+      </div>
+      <Marquee text={slide.marqueeText} />
+    </section>
+  )
+}
+
+function WrappedSuperlativesSlide({
+  slide,
+  superlatives,
+  photos,
+}: {
+  slide: WrappedSlideConfig
+  superlatives: WrappedSuperlative[] | null
+  photos: RecapMedia[]
+}) {
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [revealed, setRevealed] = useState(false)
+  const entries = superlatives ?? []
+  const activeEntry = entries[activeIndex]
+  const photo = activeEntry?.photoId
+    ? photos.find((item) => item.id === activeEntry.photoId)
+    : undefined
+  const titleId = `wrapped-${slide.id}-title`
+
+  if (!activeEntry) return <WrappedDataPlaceholder slide={slide} />
+
+  const actionLabel = revealed
+    ? WRAPPED_2026_CONFIG.copy.superlativeNextLabel
+    : WRAPPED_2026_CONFIG.copy.superlativeRevealLabel.replace(
+        '{category}',
+        activeEntry.category,
+      )
+
+  return (
+    <section className="wrapped-superlatives" aria-labelledby={titleId}>
+      {slide.eyebrow && (
+        <p className="wrapped-superlatives__eyebrow wrapped-small">
+          {slide.eyebrow}
+        </p>
+      )}
+      <h2 className="wrapped-superlatives__category" id={titleId}>
+        {activeEntry.category}
+      </h2>
+      <button
+        className={`wrapped-superlatives__card${revealed ? ' is-revealed' : ''}`}
+        type="button"
+        data-wrapped-interactive
+        aria-label={actionLabel}
+        aria-pressed={revealed}
+        onClick={() => {
+          if (!revealed) {
+            setRevealed(true)
+            return
+          }
+          setActiveIndex((index) => (index + 1) % entries.length)
+          setRevealed(false)
+        }}
+      >
+        {photo && (
+          <img
+            src={photo.src}
+            alt=""
+            width={photo.width}
+            height={photo.height}
+            loading="lazy"
+            decoding="async"
+          />
+        )}
+        <span className="wrapped-superlatives__name">
+          {revealed
+            ? activeEntry.name
+            : WRAPPED_2026_CONFIG.copy.superlativeCardPrompt}
+        </span>
+      </button>
+      <p className="wrapped-superlatives__progress wrapped-small" aria-live="polite">
+        {revealed
+          ? WRAPPED_2026_CONFIG.copy.superlativeNextHint
+          : WRAPPED_2026_CONFIG.copy.superlativeProgressLabel
+              .replace('{current}', String(activeIndex + 1))
+              .replace('{total}', String(entries.length))}
+      </p>
+      <Marquee text={slide.marqueeText} />
+    </section>
+  )
+}
+
+function WrappedClosing({
+  slide,
+  photo,
+  onRepeat,
+  onPreviewChange,
+}: {
+  slide: WrappedSlideConfig
+  photo?: RecapMedia
+  onRepeat: () => void
+  onPreviewChange: (active: boolean) => void
+}) {
+  const titleId = `wrapped-${slide.id}-title`
+  const saveButtonRef = useRef<HTMLButtonElement>(null)
+  const dismissButtonRef = useRef<HTMLButtonElement>(null)
+  const hadPreview = useRef(false)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [imageState, setImageState] = useState<{
+    photoId: string | null
+    file: File | null
+    message: string
+  }>({ photoId: null, file: null, message: '' })
+  const hasCurrentImageState = imageState.photoId === photo?.id
+  const exporting = Boolean(photo) && !hasCurrentImageState
+  const exportReady = Boolean(hasCurrentImageState && imageState.file)
+  const exportMessage = !photo
+    ? WRAPPED_2026_CONFIG.copy.photoUnavailableLabel
+    : hasCurrentImageState
+      ? imageState.message
+      : ''
+
+  useEffect(() => {
+    if (!photo) return
+    let cancelled = false
+    void createWrappedImage(photo)
+      .then((file) => {
+        if (!cancelled) {
+          setImageState({ photoId: photo.id, file, message: '' })
+        }
+      })
+      .catch((reason: unknown) => {
+        if (cancelled) return
+        console.error('Kartu foto Wrapped gagal dibuat.', reason)
+        setImageState({
+          photoId: photo.id,
+          file: null,
+          message: WRAPPED_2026_CONFIG.copy.exportError,
+        })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [photo])
+
+  useEffect(() => {
+    if (previewUrl) {
+      dismissButtonRef.current?.focus()
+      hadPreview.current = true
+    } else if (hadPreview.current) {
+      saveButtonRef.current?.focus()
+      hadPreview.current = false
+    }
+  }, [previewUrl])
+
+  useEffect(
+    () => () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+    },
+    [previewUrl],
+  )
+
+  const exportWrappedImage = async (intent: 'save' | 'share') => {
+    const file = imageState.file
+    if (!file || imageState.photoId !== photo?.id) {
+      setImageState((state) => ({
+        ...state,
+        message: WRAPPED_2026_CONFIG.copy.exportError,
+      }))
+      return
+    }
+
+    setImageState((state) => ({ ...state, message: '' }))
+    setPreviewUrl(URL.createObjectURL(file))
+    onPreviewChange(true)
+
+    try {
+      if (
+        intent === 'share' &&
+        typeof navigator.share === 'function' &&
+        (!navigator.canShare || navigator.canShare({ files: [file] }))
+      ) {
+        await navigator.share({
+          files: [file],
+          title: WRAPPED_2026_CONFIG.title,
+        })
+        setImageState((state) => ({
+          ...state,
+          message: WRAPPED_2026_CONFIG.copy.exportSharedLabel,
+        }))
+        return
+      }
+
+      const downloadUrl = URL.createObjectURL(file)
+      const link = document.createElement('a')
+      link.href = downloadUrl
+      link.download = file.name
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000)
+      setImageState((state) => ({
+        ...state,
+        message:
+          intent === 'share'
+            ? WRAPPED_2026_CONFIG.copy.exportFallbackLabel
+            : WRAPPED_2026_CONFIG.copy.exportDownloadedLabel,
+      }))
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === 'AbortError') {
+        setImageState((state) => ({
+          ...state,
+          message: WRAPPED_2026_CONFIG.copy.exportCancelledLabel,
+        }))
+        return
+      }
+      console.error('Kartu foto Wrapped gagal dibuat.', reason)
+      setImageState((state) => ({
+        ...state,
+        message: WRAPPED_2026_CONFIG.copy.exportError,
+      }))
+    }
+  }
+
+  if (previewUrl) {
+    return (
+      <section className="wrapped-closing wrapped-closing--preview">
+        <img
+          className="wrapped-closing__preview"
+          src={previewUrl}
+          width={1080}
+          height={1920}
+          alt={WRAPPED_2026_CONFIG.copy.previewAlt}
+        />
+        <p className="wrapped-closing__preview-hint wrapped-small">
+          {WRAPPED_2026_CONFIG.copy.imageLongPressHint}
+        </p>
+        <button
+          ref={dismissButtonRef}
+          className="wrapped-closing__dismiss"
+          type="button"
+          data-wrapped-interactive
+          onClick={() => {
+            setPreviewUrl(null)
+            onPreviewChange(false)
+          }}
+        >
+          {WRAPPED_2026_CONFIG.copy.previewBackLabel}
+        </button>
+      </section>
+    )
+  }
+
+  return (
+    <section className="wrapped-closing" aria-labelledby={titleId}>
+      {slide.eyebrow && (
+        <p className="wrapped-closing__eyebrow wrapped-small">
+          {slide.eyebrow}
+        </p>
+      )}
+      {photo ? (
+        <img
+          className="wrapped-closing__photo"
+          src={photo.src}
+          alt={photo.alt}
+          width={photo.width}
+          height={photo.height}
+          loading="eager"
+          decoding="async"
+        />
+      ) : (
+        <div className="wrapped-closing__empty wrapped-small" role="status">
+          {WRAPPED_2026_CONFIG.copy.photoUnavailableLabel}
+        </div>
+      )}
+      <h2 className="wrapped-closing__title" id={titleId}>
+        {slide.title}
+      </h2>
+      <div className="wrapped-closing__actions">
+        <button
+          ref={saveButtonRef}
+          className="wrapped-closing__button wrapped-closing__button--primary"
+          type="button"
+          data-wrapped-interactive
+          disabled={exporting || !photo || !exportReady}
+          onClick={() => void exportWrappedImage('save')}
+        >
+          {WRAPPED_2026_CONFIG.copy.saveLabel}
+        </button>
+        <button
+          className="wrapped-closing__button"
+          type="button"
+          data-wrapped-interactive
+          disabled={exporting || !photo || !exportReady}
+          onClick={() => void exportWrappedImage('share')}
+        >
+          {WRAPPED_2026_CONFIG.copy.shareLabel}
+        </button>
+        <button
+          className="wrapped-closing__repeat"
+          type="button"
+          data-wrapped-interactive
+          onClick={onRepeat}
+        >
+          {WRAPPED_2026_CONFIG.copy.repeatLabel}
+        </button>
+      </div>
+      <p className="wrapped-closing__status wrapped-small" role="status">
+        {exporting
+          ? WRAPPED_2026_CONFIG.copy.exportPreparingLabel
+          : exportMessage}
+      </p>
+    </section>
+  )
+}
+
 function ControlIcon({
   name,
 }: {
@@ -489,7 +937,8 @@ function WrappedSlideContent({
   puncakError,
   onRetryPuncak,
   paused,
-  onPuncakVideoSoundChange,
+  onRepeat,
+  onPreviewChange,
 }: {
   slide: WrappedSlideConfig
   onStart: () => void
@@ -499,7 +948,8 @@ function WrappedSlideContent({
   puncakError: boolean
   onRetryPuncak: () => void
   paused: boolean
-  onPuncakVideoSoundChange: (isAudible: boolean) => void
+  onRepeat: () => void
+  onPreviewChange: (active: boolean) => void
 }) {
   if (slide.kind === 'intro') {
     return (
@@ -548,6 +998,25 @@ function WrappedSlideContent({
   }
 
   if (slide.kind === 'stats') {
+    const stats = WRAPPED_2026_CONFIG.stats
+    const reels = stats
+      ? String(stats.value)
+          .split('')
+          .map((digit) => [
+            ...Array.from({ length: 10 }, (_, index) =>
+              String((Number(digit) + index + 1) % 10),
+            ),
+            digit,
+          ])
+      : slide.slotGlyphs ?? []
+    const finalReelIndex = stats ? 10 : 5
+    const statsAriaLabel = stats
+      ? WRAPPED_2026_CONFIG.copy.statsValueLabel
+          .replace('{value}', String(stats.value))
+          .replace('{label}', stats.label)
+          .replace('{source}', stats.source)
+      : WRAPPED_2026_CONFIG.copy.statsLabel
+
     return (
       <section className="wrapped-stats" aria-labelledby="wrapped-stats-title">
         <div className="wrapped-stats__shape-field" aria-hidden="true">
@@ -564,13 +1033,18 @@ function WrappedSlideContent({
         <div
           className="wrapped-stats__slot"
           role="img"
-          aria-label={WRAPPED_2026_CONFIG.copy.statsLabel}
+          aria-label={statsAriaLabel}
         >
-          {slide.slotGlyphs?.map((reel, index) => (
+          {reels.map((reel, index) => (
             <span className="wrapped-slot-wheel" key={index}>
               <span
-                className="wrapped-slot-reel"
-                style={{ '--reel-index': index } as CSSProperties}
+                className={`wrapped-slot-reel${stats ? ' wrapped-slot-reel--number' : ''}`}
+                style={
+                  {
+                    '--reel-index': index,
+                    '--slot-offset': `-${finalReelIndex}em`,
+                  } as CSSProperties
+                }
               >
                 {reel.map((glyph, glyphIndex) => (
                   <span key={`${glyph}-${glyphIndex}`}>{glyph}</span>
@@ -579,6 +1053,17 @@ function WrappedSlideContent({
             </span>
           ))}
         </div>
+        {stats && (
+          <>
+            <p className="wrapped-stats__metric-label">{stats.label}</p>
+            <p className="wrapped-stats__source wrapped-small">
+              {WRAPPED_2026_CONFIG.copy.statsSourceLabel.replace(
+                '{source}',
+                stats.source,
+              )}
+            </p>
+          </>
+        )}
         {import.meta.env.DEV && slide.placeholder && (
           <p className="wrapped-stats__placeholder" role="note">
             {slide.placeholder}
@@ -593,20 +1078,6 @@ function WrappedSlideContent({
     return <WrappedPhotoCollage slide={slide} praPhotos={praPhotos} />
   }
 
-  if (slide.kind === 'video') {
-    return (
-      <WrappedPuncakVideo
-        slide={slide}
-        media={puncakMedia}
-        loading={puncakLoading}
-        error={puncakError}
-        onRetry={onRetryPuncak}
-        paused={paused}
-        onSoundChange={onPuncakVideoSoundChange}
-      />
-    )
-  }
-
   if (slide.kind === 'polaroid') {
     return (
       <WrappedPolaroidStack
@@ -615,6 +1086,47 @@ function WrappedSlideContent({
         loading={puncakLoading}
         error={puncakError}
         onRetry={onRetryPuncak}
+      />
+    )
+  }
+
+  if (slide.kind === 'quiz') {
+    return (
+      <WrappedQuizSlide
+        slide={slide}
+        quiz={WRAPPED_2026_CONFIG.quiz}
+      />
+    )
+  }
+
+  if (slide.kind === 'top-moments') {
+    return (
+      <WrappedTopMomentsSlide
+        slide={slide}
+        moments={WRAPPED_2026_CONFIG.topMoments}
+        photos={[...praPhotos, ...puncakMedia]}
+        paused={paused}
+      />
+    )
+  }
+
+  if (slide.kind === 'superlatives') {
+    return (
+      <WrappedSuperlativesSlide
+        slide={slide}
+        superlatives={WRAPPED_2026_CONFIG.superlatives}
+        photos={[...praPhotos, ...puncakMedia]}
+      />
+    )
+  }
+
+  if (slide.kind === 'closing') {
+    return (
+      <WrappedClosing
+        slide={slide}
+        photo={praPhotos[0]}
+        onRepeat={onRepeat}
+        onPreviewChange={onPreviewChange}
       />
     )
   }
@@ -668,7 +1180,7 @@ export function RecapExperience({
     Boolean(WRAPPED_2026_CONFIG.musicPath),
   )
   const [muted, setMuted] = useState(true)
-  const [puncakVideoSound, setPuncakVideoSound] = useState(false)
+  const [imagePreviewActive, setImagePreviewActive] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -686,6 +1198,7 @@ export function RecapExperience({
   const musicPlaying = useRef(false)
 
   const slide = slides[activeIndex] ?? slides[0]
+
   useEffect(() => {
     if (document.activeElement instanceof HTMLElement) {
       openerRef.current = document.activeElement
@@ -727,7 +1240,9 @@ export function RecapExperience({
   }, [])
 
   const moveSlide = useCallback(
-    (delta: -1 | 1) => {
+    (delta: -1 | 1, focusClose = false) => {
+      if (focusClose) closeRef.current?.focus()
+      setImagePreviewActive(false)
       setActiveIndex((current) =>
         Math.max(0, Math.min(slides.length - 1, current + delta)),
       )
@@ -737,9 +1252,11 @@ export function RecapExperience({
 
   const goToSlide = useCallback(
     (index: number) => {
-      setActiveIndex(Math.max(0, Math.min(slides.length - 1, index)))
+      const nextIndex = Math.max(0, Math.min(slides.length - 1, index))
+      if (nextIndex !== activeIndex) setImagePreviewActive(false)
+      setActiveIndex(nextIndex)
     },
-    [slides.length],
+    [activeIndex, slides.length],
   )
 
   const startMusic = useCallback(() => {
@@ -749,7 +1266,7 @@ export function RecapExperience({
     if (!audio) {
       audio = new Audio(WRAPPED_2026_CONFIG.musicPath)
       audio.loop = true
-      audio.volume = puncakVideoSound ? 0.08 : 0.32
+      audio.volume = 0.32
       audio.addEventListener(
         'error',
         () => {
@@ -769,11 +1286,17 @@ export function RecapExperience({
       setMusicAvailable(false)
       setMuted(true)
     })
-  }, [puncakVideoSound])
+  }, [])
   const startFirstSlide = useCallback(() => {
     startMusic()
-    moveSlide(1)
+    moveSlide(1, true)
   }, [moveSlide, startMusic])
+
+  const repeatWrapped = useCallback(() => {
+    setImagePreviewActive(false)
+    setActiveIndex(0)
+    closeRef.current?.focus()
+  }, [])
 
   useEffect(() => {
     if (reducedMotion || paused || interacting || !slide?.durationMs) return
@@ -792,12 +1315,6 @@ export function RecapExperience({
     slide,
     slides.length,
   ])
-
-  useEffect(() => {
-    const audio = audioRef.current
-    if (!audio) return
-    audio.volume = puncakVideoSound ? 0.08 : 0.32
-  }, [puncakVideoSound])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -836,12 +1353,12 @@ export function RecapExperience({
     if (event.key === 'ArrowRight') {
       event.preventDefault()
       startMusic()
-      moveSlide(1)
+      moveSlide(1, true)
       return
     }
     if (event.key === 'ArrowLeft') {
       event.preventDefault()
-      moveSlide(-1)
+      moveSlide(-1, true)
       return
     }
     if (event.key === ' ') {
@@ -853,7 +1370,7 @@ export function RecapExperience({
     if (event.key === 'Tab') {
       const focusable = Array.from(
         dialogRef.current?.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), [href], video[controls], [tabindex]:not([tabindex="-1"])',
+          'button:not(:disabled), [href], [tabindex]:not([tabindex="-1"])',
         ) ?? [],
       ).filter((element) => element.getClientRects().length > 0)
       const first = focusable[0]
@@ -913,7 +1430,7 @@ export function RecapExperience({
     const deltaY = event.clientY - start.y
     if (Math.abs(deltaX) > 48 && Math.abs(deltaX) > Math.abs(deltaY)) {
       startMusic()
-      moveSlide(deltaX < 0 ? 1 : -1)
+      moveSlide(deltaX < 0 ? 1 : -1, true)
       return
     }
     if (
@@ -923,7 +1440,10 @@ export function RecapExperience({
     ) {
       startMusic()
       const bounds = event.currentTarget.getBoundingClientRect()
-      moveSlide(event.clientX < bounds.left + bounds.width / 2 ? -1 : 1)
+      moveSlide(
+        event.clientX < bounds.left + bounds.width / 2 ? -1 : 1,
+        true,
+      )
     }
   }
 
@@ -949,6 +1469,7 @@ export function RecapExperience({
       aria-label={WRAPPED_2026_CONFIG.title}
       tabIndex={-1}
       data-paused={paused || interacting}
+      data-image-preview={imagePreviewActive ? 'true' : 'false'}
       onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
@@ -1079,8 +1600,9 @@ export function RecapExperience({
                 puncakLoading={puncakLoading}
                 puncakError={puncakError}
                 onRetryPuncak={onRetryPuncak}
-                paused={paused || interacting}
-                onPuncakVideoSoundChange={setPuncakVideoSound}
+                paused={paused || interacting || reducedMotion}
+                onRepeat={repeatWrapped}
+                onPreviewChange={setImagePreviewActive}
               />
             </motion.article>
           </AnimatePresence>

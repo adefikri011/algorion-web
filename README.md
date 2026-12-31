@@ -103,12 +103,15 @@ src/
 - Recap tampil sebagai overlay full-screen (`position: fixed; inset: 0`) tanpa reload dan
   tanpa mengubah posisi scroll halaman.
 - Panggung memakai rasio 9:16 di desktop dan layar penuh di HP.
-- Mesin slide saat ini mencakup intro, placeholder angka untuk development, dan pembuka bab
-  Pra Hakrab. Placeholder data dilewati di production. Tahap slide berikutnya belum dibangun.
+- Mesin slide mencakup intro, placeholder angka, bab Pra HAKRAB, kolase Pra, bab Puncak,
+  tumpukan foto Puncak, kuis, Top 5 momen, superlatif, dan kartu penutup. TODO kuis, momen,
+  superlatif, dan angka hanya tampil saat development sampai data riil tersedia.
 - Navigasi: tap sisi kiri/kanan, swipe, ArrowLeft/ArrowRight, tahan atau tombol Jeda, Space,
   progress bersegmen, serta Escape/Tutup.
 - Copy, urutan, durasi, referensi aset lokal, path musik, dan TODO data berada di
   `src/data/wrapped2026.ts`. Statistik dan isi cerita tidak direkayasa.
+- Slide media Wrapped hanya menampilkan foto. Kartu penutup membuat PNG 1080 x 1920 untuk
+  disimpan atau dibagikan, dengan unduhan sebagai fallback Web Share API.
 - Musik baru dimuat setelah interaksi pertama. Tombol suara disembunyikan bila path musik
   tidak tersedia.
 - Saat dev, `/puncak.json` diproksikan Vite ke `https://photos.algorion.me` agar foto Puncak
@@ -176,8 +179,9 @@ perlu disiapkan di Cloudflare sebelum fitur ini dapat dipakai.
 Bagian **Dokumentasi Puncak HAKRAB** pada halaman uploader menerima beberapa foto/video
 sekaligus lewat pemilih berkas atau drag-and-drop. Foto disimpan bersama berkas aslinya dan
 dibuatkan varian WebP 800 px serta 1600 px dengan orientasi gambar diterapkan; aset masuk ke
-prefix R2 `puncak/` dan otomatis tampil pada keadaan selesai. Prefix R2 dibuat saat upload
-pertama. Video MP4 H.264 harus memiliki sisi terpanjang maksimal 1280 px, memakai `faststart`,
+prefix R2 `puncak/`. Foto dari prefix ini tampil di Wrapped; video tetap tersimpan, tetapi
+Wrapped hanya menampilkan foto. Prefix R2 dibuat saat upload pertama. Video MP4 H.264 harus
+memiliki sisi terpanjang maksimal 1280 px, memakai `faststart`,
 dan berukuran maksimal 95 MB. MOV H.264/HEVC dibatasi 95 MB. MOV yang tak dapat dibaca browser
 diunggah tanpa poster dan pemeriksaan dimensi; pemutaran MOV/HEVC bergantung browser. Uploader
 memeriksa format dan codec, membuat poster WebP jika browser dapat membaca video, dan tidak
