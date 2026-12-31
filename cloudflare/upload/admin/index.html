@@ -85,14 +85,17 @@
               id="puncak-files"
               name="files"
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,video/mp4,.mp4"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,video/mp4,.mp4,video/quicktime,.mov"
               multiple
               aria-describedby="puncak-hint"
             />
           </label>
           <p id="puncak-hint" class="field-hint">
-            Foto maksimal 15 MB. Video MP4 harus H.264, dimensi maksimal 1280 px,
-            dan sudah memakai faststart. Maksimal 95 MB per video.
+            Foto JPG, PNG, WebP, HEIC, atau HEIF maksimal 15 MB. MP4 H.264
+            maksimal 1280 px dan 95 MB, serta harus memakai faststart. MOV
+            H.264/HEVC maksimal 95 MB. Jika browser tidak dapat membaca MOV,
+            file diunggah tanpa poster dan dimensinya tidak dapat diperiksa.
+            Pemutaran HEVC bergantung perangkat.
           </p>
           <ul id="puncak-selection" class="puncak-selection" aria-live="polite">
             <li>Pilih foto atau video untuk mulai.</li>

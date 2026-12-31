@@ -2,6 +2,14 @@ const maxImageBytes = 15 * 1024 * 1024
 const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
 let heicConverterPromise
 
+class VideoDecodeError extends Error {
+  constructor() {
+    super(
+      'Browser ini tidak dapat membaca video untuk membuat poster. Ekspor sebagai MP4 H.264 lalu coba lagi.',
+    )
+  }
+}
+
 const uploadForm = document.querySelector('#upload-form')
 const photoInput = document.querySelector('#photos')
 const photoFields = document.querySelector('#photo-fields')
@@ -25,8 +33,12 @@ function isImageFile(file) {
   return isHeicFile(file) || allowedTypes.has(file.type)
 }
 
-function isMp4File(file) {
-  return file.type === 'video/mp4' || /\.mp4$/i.test(file.name)
+function getVideoFormat(file) {
+  if (/\.mov$/i.test(file.name)) return 'mov'
+  if (/\.mp4$/i.test(file.name)) return 'mp4'
+  if (file.type === 'video/quicktime') return 'mov'
+  if (file.type === 'video/mp4') return 'mp4'
+  return null
 }
 
 function setInputFiles(input, files) {
@@ -101,7 +113,7 @@ function renderPuncakSelection() {
   })
 }
 
-function addPuncakResult(fileName, url) {
+function addPuncakResult(fileName, url, note) {
   const item = document.createElement('li')
   item.className = 'result-item'
   const link = document.createElement('a')
@@ -111,6 +123,12 @@ function addPuncakResult(fileName, url) {
   link.rel = 'noopener noreferrer'
   link.textContent = fileName
   item.append(link)
+  if (note) {
+    const description = document.createElement('span')
+    description.className = 'result-note'
+    description.textContent = note
+    item.append(description)
+  }
   puncakResults.append(item)
 }
 
@@ -186,21 +204,23 @@ async function preparePhoto(file) {
   }
 }
 
-async function isFastStartH264(file) {
-  const limit = Math.min(file.size, 16 * 1024 * 1024)
-  const bytes = new Uint8Array(await file.slice(0, limit).arrayBuffer())
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+async function isCompatibleVideo(file, requireFastStart, codecs) {
   let offset = 0
   let hasFileType = false
   let hasMediaData = false
+  const maxMovieBoxBytes = 16 * 1024 * 1024
 
-  while (offset + 8 <= bytes.length) {
-    let boxSize = view.getUint32(offset)
-    const boxType = new TextDecoder().decode(bytes.subarray(offset + 4, offset + 8))
+  while (offset + 8 <= file.size) {
+    const header = new Uint8Array(
+      await file.slice(offset, Math.min(offset + 16, file.size)).arrayBuffer(),
+    )
+    const view = new DataView(header.buffer, header.byteOffset, header.byteLength)
+    let boxSize = view.getUint32(0)
+    const boxType = new TextDecoder().decode(header.subarray(4, 8))
     let headerSize = 8
     if (boxSize === 1) {
-      if (offset + 16 > bytes.length) return false
-      const extendedSize = view.getBigUint64(offset + 8)
+      if (header.byteLength < 16) return false
+      const extendedSize = view.getBigUint64(8)
       if (extendedSize > BigInt(Number.MAX_SAFE_INTEGER)) return false
       boxSize = Number(extendedSize)
       headerSize = 16
@@ -208,15 +228,16 @@ async function isFastStartH264(file) {
       return false
     }
 
-    if (boxSize < headerSize || offset + boxSize > bytes.length) return false
+    if (boxSize < headerSize || offset + boxSize > file.size) return false
     if (boxType === 'ftyp') hasFileType = true
     if (boxType === 'mdat') hasMediaData = true
     if (boxType === 'moov') {
-      if (hasMediaData) return false
-      const movieBox = new TextDecoder().decode(
-        bytes.subarray(offset + headerSize, offset + boxSize),
+      if ((requireFastStart && hasMediaData) || boxSize > maxMovieBoxBytes) return false
+      const movie = new Uint8Array(
+        await file.slice(offset + headerSize, offset + boxSize).arrayBuffer(),
       )
-      return hasFileType && /avc1|avc3/.test(movieBox)
+      const movieBox = new TextDecoder().decode(movie)
+      return hasFileType && codecs.test(movieBox)
     }
     offset += boxSize
   }
@@ -234,7 +255,11 @@ async function preparePoster(file) {
   try {
     const metadataLoaded = new Promise((resolve, reject) => {
       video.addEventListener('loadedmetadata', resolve, { once: true })
-      video.addEventListener('error', () => reject(new Error('Video tidak dapat dibaca.')), { once: true })
+      video.addEventListener(
+        'error',
+        () => reject(new VideoDecodeError()),
+        { once: true },
+      )
     })
     video.src = url
     await metadataLoaded
@@ -245,7 +270,11 @@ async function preparePoster(file) {
     }
     const frameLoaded = new Promise((resolve, reject) => {
       video.addEventListener('loadeddata', resolve, { once: true })
-      video.addEventListener('error', () => reject(new Error('Poster video tidak dapat dibuat.')), { once: true })
+      video.addEventListener(
+        'error',
+        () => reject(new VideoDecodeError()),
+        { once: true },
+      )
     })
     await frameLoaded
 
@@ -275,6 +304,7 @@ async function preparePoster(file) {
 
 async function uploadPuncakFile(file, index, total) {
   const formData = new FormData()
+  let uploadNote = ''
   formData.append('file', file)
 
   if (isImageFile(file)) {
@@ -291,22 +321,41 @@ async function uploadPuncakFile(file, index, total) {
     formData.append('smallHeight', String(prepared.small.height))
     formData.append('largeWidth', String(prepared.large.width))
     formData.append('largeHeight', String(prepared.large.height))
-  } else if (isMp4File(file)) {
+  } else if (getVideoFormat(file)) {
+    const format = getVideoFormat(file)
     if (file.size > 95 * 1024 * 1024) {
       throw new Error('Ukuran video melebihi batas 95 MB.')
     }
-    if (!(await isFastStartH264(file))) {
-      throw new Error('Video harus MP4 H.264 dengan faststart. Kompres dan ekspor ulang sebelum upload.')
+    const codecs = format === 'mov' ? /avc1|avc3|hvc1|hev1/ : /avc1|avc3/
+    if (!(await isCompatibleVideo(file, format === 'mp4', codecs))) {
+      throw new Error(
+        format === 'mp4'
+          ? 'Video MP4 harus H.264 dengan faststart. Kompres dan ekspor ulang sebelum upload.'
+          : 'Video MOV harus memakai H.264 atau HEVC. Codec lain belum didukung.',
+      )
     }
-    const prepared = await preparePoster(file)
+    let prepared
+    try {
+      prepared = await preparePoster(file)
+    } catch (error) {
+      if (format !== 'mov' || !(error instanceof VideoDecodeError)) throw error
+      console.warn(`Poster dilewati untuk video MOV ${file.name}.`, error)
+      uploadNote =
+        'Terunggah tanpa poster. Pemutaran bergantung dukungan browser/perangkat.'
+    }
     formData.append('kind', 'video')
-    formData.append('width', String(prepared.width))
-    formData.append('height', String(prepared.height))
-    formData.append('poster', prepared.poster)
-    formData.append('posterWidth', String(prepared.posterWidth))
-    formData.append('posterHeight', String(prepared.posterHeight))
+    formData.append('videoFormat', format)
+    if (prepared) {
+      formData.append('width', String(prepared.width))
+      formData.append('height', String(prepared.height))
+      formData.append('poster', prepared.poster)
+      formData.append('posterWidth', String(prepared.posterWidth))
+      formData.append('posterHeight', String(prepared.posterHeight))
+    }
   } else {
-    throw new Error('Gunakan foto JPG, PNG, WebP, HEIC, HEIF, atau video MP4.')
+    throw new Error(
+      'Gunakan foto JPG, PNG, WebP, HEIC, HEIF, atau video MP4/MOV.',
+    )
   }
 
   puncakStatusMessage.textContent = `Mengunggah dokumentasi ${index} dari ${total}...`
@@ -323,10 +372,11 @@ async function uploadPuncakFile(file, index, total) {
     throw new Error(result.error ?? 'Dokumentasi gagal diunggah.')
   }
 
-  const mediaUrl = isMp4File(file)
-    ? `https://photos.algorion.me/images/puncak/${result.id}-video.mp4`
+  const videoFormat = getVideoFormat(file)
+  const mediaUrl = videoFormat
+    ? `https://photos.algorion.me/images/puncak/${result.id}-video.${videoFormat}`
     : `https://photos.algorion.me/images/puncak/${result.id}-1600.webp`
-  addPuncakResult(file.name, mediaUrl)
+  addPuncakResult(file.name, mediaUrl, uploadNote)
 }
 
 puncakInput.addEventListener('change', () => {

@@ -11,6 +11,7 @@ import {
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import type { PuncakMedia } from '../hooks/usePuncakMedia'
 import {
   getWrappedSlides,
   WRAPPED_2026_CONFIG,
@@ -22,7 +23,7 @@ import './RecapExperience.css'
 
 type RecapExperienceProps = {
   praPhotos: RecapMedia[]
-  puncakMedia: RecapMedia[]
+  puncakMedia: PuncakMedia[]
   puncakLoading: boolean
   puncakError: boolean
   onRetryPuncak: () => void
@@ -121,6 +122,315 @@ function Marquee({ text }: { text?: string }) {
   )
 }
 
+function WrappedPhotoCollage({
+  slide,
+  praPhotos,
+}: {
+  slide: WrappedSlideConfig
+  praPhotos: RecapMedia[]
+}) {
+  const photos = praPhotos.slice(0, 5)
+  const titleId = `wrapped-${slide.id}-title`
+
+  return (
+    <section
+      className="wrapped-collage"
+      aria-labelledby={titleId}
+    >
+      <div className="wrapped-collage__photos">
+        {photos.map((photo, index) => (
+          <figure
+            className="wrapped-collage__photo"
+            key={photo.id}
+            style={{ '--photo-index': index } as CSSProperties}
+          >
+            <img
+              src={photo.src}
+              alt={photo.alt}
+              width={photo.width}
+              height={photo.height}
+              loading={index === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+            />
+          </figure>
+        ))}
+      </div>
+      {slide.eyebrow && (
+        <p className="wrapped-collage__eyebrow wrapped-small">
+          {slide.eyebrow}
+        </p>
+      )}
+      <h2
+        className="wrapped-collage__title"
+        id={titleId}
+        aria-label={slide.lineParts?.join(' ') ?? slide.title}
+      >
+        {slide.lineParts?.map((part, index) => (
+          <HeadlineLine
+            className={`wrapped-word wrapped-word--${index === 0 ? 'one' : 'two'}`}
+            key={part}
+            text={part}
+          />
+        ))}
+      </h2>
+      {photos.length === 0 && slide.note && (
+        <p className="wrapped-collage__empty wrapped-small" role="status">
+          {slide.note}
+        </p>
+      )}
+      <span className="wrapped-collage__sticker" aria-hidden="true" />
+      <Marquee text={slide.marqueeText} />
+    </section>
+  )
+}
+
+function WrappedPuncakVideo({
+  slide,
+  media,
+  loading,
+  error,
+  onRetry,
+  paused,
+  onSoundChange,
+}: {
+  slide: WrappedSlideConfig
+  media: PuncakMedia[]
+  loading: boolean
+  error: boolean
+  onRetry: () => void
+  paused: boolean
+  onSoundChange: (isAudible: boolean) => void
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const wasPlaying = useRef(false)
+  const [videoFailed, setVideoFailed] = useState(false)
+  const video = media.find((item) => item.type === 'video')
+  const titleId = `wrapped-${slide.id}-title`
+
+  useEffect(() => {
+    setVideoFailed(false)
+    onSoundChange(false)
+    return () => onSoundChange(false)
+  }, [onSoundChange, video?.id])
+
+  useEffect(() => {
+    const currentVideo = videoRef.current
+    if (!currentVideo) return
+
+    if (paused) {
+      wasPlaying.current = !currentVideo.paused
+      currentVideo.pause()
+      return
+    }
+
+    if (wasPlaying.current) {
+      wasPlaying.current = false
+      void currentVideo.play().catch(() => setVideoFailed(true))
+    }
+  }, [paused, video?.id, loading, error, videoFailed])
+
+  const reportSound = () => {
+    const currentVideo = videoRef.current
+    onSoundChange(
+      Boolean(
+        currentVideo &&
+          !currentVideo.paused &&
+          !currentVideo.muted &&
+          currentVideo.volume > 0,
+      ),
+    )
+  }
+
+  const showError = error || videoFailed
+  const videoToShow = loading || showError ? undefined : video
+
+  return (
+    <section className="wrapped-video" aria-labelledby={titleId}>
+      {slide.eyebrow && (
+        <p className="wrapped-video__eyebrow wrapped-small">
+          {slide.eyebrow}
+        </p>
+      )}
+      <h2 className="wrapped-video__title" id={titleId}>
+        {slide.title}
+      </h2>
+      {videoToShow ? (
+        <div className="wrapped-video__mask">
+          <video
+            ref={videoRef}
+            className="wrapped-video__player"
+            src={videoToShow.src}
+            poster={videoToShow.poster}
+            width={videoToShow.width}
+            height={videoToShow.height}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={videoToShow.alt}
+            onPlay={reportSound}
+            onPause={reportSound}
+            onEnded={reportSound}
+            onVolumeChange={reportSound}
+            onError={() => setVideoFailed(true)}
+          />
+        </div>
+      ) : (
+        <div
+          className="wrapped-media-state wrapped-small"
+          role={showError ? 'alert' : 'status'}
+        >
+          {loading ? slide.loadingLabel : showError ? slide.errorLabel : slide.note}
+          {showError && (
+            <button
+              className="wrapped-media-state__retry"
+              type="button"
+              data-wrapped-interactive
+              onClick={() => {
+                if (videoFailed) {
+                  setVideoFailed(false)
+                } else {
+                  onRetry()
+                }
+              }}
+            >
+              {slide.retryLabel}
+            </button>
+          )}
+        </div>
+      )}
+      <Marquee text={slide.marqueeText} />
+    </section>
+  )
+}
+
+function WrappedPolaroidStack({
+  slide,
+  media,
+  loading,
+  error,
+  onRetry,
+}: {
+  slide: WrappedSlideConfig
+  media: PuncakMedia[]
+  loading: boolean
+  error: boolean
+  onRetry: () => void
+}) {
+  const photos = media.filter((item) => item.type === 'photo')
+  const [activeIndex, setActiveIndex] = useState(0)
+  const pointerStartX = useRef<number | null>(null)
+  const suppressClick = useRef(false)
+  const titleId = `wrapped-${slide.id}-title`
+  const actionLabel = WRAPPED_2026_CONFIG.copy.mediaActionLabel
+    .replace('{index}', String(activeIndex + 1))
+    .replace('{total}', String(photos.length))
+
+  useEffect(() => {
+    setActiveIndex(0)
+  }, [photos.length])
+
+  const movePhoto = (delta: -1 | 1) => {
+    if (photos.length < 2) return
+    setActiveIndex((current) => (current + delta + photos.length) % photos.length)
+  }
+
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    event.stopPropagation()
+    movePhoto(event.key === 'ArrowLeft' ? -1 : 1)
+  }
+
+  const showError = error
+  const hasPhotos = photos.length > 0
+
+  return (
+    <section className="wrapped-polaroid" aria-labelledby={titleId}>
+      {slide.eyebrow && (
+        <p className="wrapped-polaroid__eyebrow wrapped-small">
+          {slide.eyebrow}
+        </p>
+      )}
+      <h2 className="wrapped-polaroid__title" id={titleId}>
+        {slide.title}
+      </h2>
+      {loading || showError || !hasPhotos ? (
+        <div
+          className="wrapped-media-state wrapped-small"
+          role={showError ? 'alert' : 'status'}
+        >
+          {loading ? slide.loadingLabel : showError ? slide.errorLabel : slide.note}
+          {showError && (
+            <button
+              className="wrapped-media-state__retry"
+              type="button"
+              data-wrapped-interactive
+              onClick={onRetry}
+            >
+              {slide.retryLabel}
+            </button>
+          )}
+        </div>
+      ) : (
+        <button
+          className="wrapped-polaroid__deck"
+          type="button"
+          data-wrapped-interactive
+          aria-label={actionLabel}
+          onPointerDown={(event) => {
+            pointerStartX.current = event.clientX
+            suppressClick.current = false
+            event.currentTarget.setPointerCapture(event.pointerId)
+          }}
+          onPointerUp={(event) => {
+            if (pointerStartX.current === null) return
+            const deltaX = event.clientX - pointerStartX.current
+            pointerStartX.current = null
+            if (Math.abs(deltaX) < 40) return
+            suppressClick.current = true
+            movePhoto(deltaX < 0 ? 1 : -1)
+          }}
+          onPointerCancel={() => {
+            pointerStartX.current = null
+          }}
+          onClick={() => {
+            if (suppressClick.current) {
+              suppressClick.current = false
+              return
+            }
+            movePhoto(1)
+          }}
+          onKeyDown={handleKeyDown}
+        >
+          {photos.map((photo, index) => {
+            const depth = (index - activeIndex + photos.length) % photos.length
+            if (depth > 2) return null
+
+            return (
+              <span
+                className="wrapped-polaroid__card"
+                key={photo.id}
+                style={{ '--card-depth': depth } as CSSProperties}
+                aria-hidden={depth !== 0}
+              >
+                <img
+                  src={photo.src}
+                  alt={depth === 0 ? photo.alt : ''}
+                  width={photo.width}
+                  height={photo.height}
+                  loading={depth === 0 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+              </span>
+            )
+          })}
+        </button>
+      )}
+      <Marquee text={slide.marqueeText} />
+    </section>
+  )
+}
+
 function ControlIcon({
   name,
 }: {
@@ -173,9 +483,23 @@ function ControlIcon({
 function WrappedSlideContent({
   slide,
   onStart,
+  praPhotos,
+  puncakMedia,
+  puncakLoading,
+  puncakError,
+  onRetryPuncak,
+  paused,
+  onPuncakVideoSoundChange,
 }: {
   slide: WrappedSlideConfig
   onStart: () => void
+  praPhotos: RecapMedia[]
+  puncakMedia: PuncakMedia[]
+  puncakLoading: boolean
+  puncakError: boolean
+  onRetryPuncak: () => void
+  paused: boolean
+  onPuncakVideoSoundChange: (isAudible: boolean) => void
 }) {
   if (slide.kind === 'intro') {
     return (
@@ -240,7 +564,7 @@ function WrappedSlideContent({
         <div
           className="wrapped-stats__slot"
           role="img"
-          aria-label="Data angka belum tersedia"
+          aria-label={WRAPPED_2026_CONFIG.copy.statsLabel}
         >
           {slide.slotGlyphs?.map((reel, index) => (
             <span className="wrapped-slot-wheel" key={index}>
@@ -262,6 +586,36 @@ function WrappedSlideContent({
         )}
         <Marquee text={slide.marqueeText} />
       </section>
+    )
+  }
+
+  if (slide.kind === 'collage') {
+    return <WrappedPhotoCollage slide={slide} praPhotos={praPhotos} />
+  }
+
+  if (slide.kind === 'video') {
+    return (
+      <WrappedPuncakVideo
+        slide={slide}
+        media={puncakMedia}
+        loading={puncakLoading}
+        error={puncakError}
+        onRetry={onRetryPuncak}
+        paused={paused}
+        onSoundChange={onPuncakVideoSoundChange}
+      />
+    )
+  }
+
+  if (slide.kind === 'polaroid') {
+    return (
+      <WrappedPolaroidStack
+        slide={slide}
+        media={puncakMedia}
+        loading={puncakLoading}
+        error={puncakError}
+        onRetry={onRetryPuncak}
+      />
     )
   }
 
@@ -298,6 +652,11 @@ function WrappedSlideContent({
 }
 
 export function RecapExperience({
+  praPhotos,
+  puncakMedia,
+  puncakLoading,
+  puncakError,
+  onRetryPuncak,
   onClose,
 }: RecapExperienceProps) {
   const reducedMotion = usePrefersReducedMotion()
@@ -309,6 +668,7 @@ export function RecapExperience({
     Boolean(WRAPPED_2026_CONFIG.musicPath),
   )
   const [muted, setMuted] = useState(true)
+  const [puncakVideoSound, setPuncakVideoSound] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -389,7 +749,7 @@ export function RecapExperience({
     if (!audio) {
       audio = new Audio(WRAPPED_2026_CONFIG.musicPath)
       audio.loop = true
-      audio.volume = 0.32
+      audio.volume = puncakVideoSound ? 0.08 : 0.32
       audio.addEventListener(
         'error',
         () => {
@@ -409,7 +769,7 @@ export function RecapExperience({
       setMusicAvailable(false)
       setMuted(true)
     })
-  }, [])
+  }, [puncakVideoSound])
   const startFirstSlide = useCallback(() => {
     startMusic()
     moveSlide(1)
@@ -432,6 +792,12 @@ export function RecapExperience({
     slide,
     slides.length,
   ])
+
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio) return
+    audio.volume = puncakVideoSound ? 0.08 : 0.32
+  }, [puncakVideoSound])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -708,6 +1074,13 @@ export function RecapExperience({
               <WrappedSlideContent
                 slide={slide}
                 onStart={startFirstSlide}
+                praPhotos={praPhotos}
+                puncakMedia={puncakMedia}
+                puncakLoading={puncakLoading}
+                puncakError={puncakError}
+                onRetryPuncak={onRetryPuncak}
+                paused={paused || interacting}
+                onPuncakVideoSoundChange={setPuncakVideoSound}
               />
             </motion.article>
           </AnimatePresence>

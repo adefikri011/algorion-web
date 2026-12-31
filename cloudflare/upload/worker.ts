@@ -60,7 +60,7 @@ const maxImageBytes = 15 * 1024 * 1024
 const maxVideoBytes = 95 * 1024 * 1024
 const galleryKeyPattern = /^gallery\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i
 const puncakKeyPattern =
-  /^puncak\/([0-9a-f-]{36})-(?:original\.(?:jpg|png|webp|heic|heif)|800\.webp|1600\.webp|video\.mp4|poster\.webp)$/i
+  /^puncak\/([0-9a-f-]{36})-(?:original\.(?:jpg|png|webp|heic|heif)|800\.webp|1600\.webp|video\.(?:mp4|mov)|poster\.webp)$/i
 
 let accessKeysCache: {
   issuer: string
@@ -285,26 +285,31 @@ function isWebp(bytes: Uint8Array): boolean {
   )
 }
 
-function isMp4(bytes: Uint8Array): boolean {
+function isIsoBmff(bytes: Uint8Array): boolean {
   return bytes.length >= 12 && new TextDecoder().decode(bytes.slice(4, 8)) === 'ftyp'
 }
 
-async function isFastStartH264(file: File): Promise<boolean> {
-  const bytes = new Uint8Array(
-    await file.slice(0, Math.min(file.size, 16 * 1024 * 1024)).arrayBuffer(),
-  )
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+async function isCompatibleVideo(
+  file: File,
+  requireFastStart: boolean,
+  codecs: RegExp,
+): Promise<boolean> {
   let offset = 0
   let hasFileType = false
   let hasMediaData = false
+  const maxMovieBoxBytes = 16 * 1024 * 1024
 
-  while (offset + 8 <= bytes.length) {
-    let boxSize = view.getUint32(offset)
-    const boxType = new TextDecoder().decode(bytes.slice(offset + 4, offset + 8))
+  while (offset + 8 <= file.size) {
+    const header = new Uint8Array(
+      await file.slice(offset, Math.min(offset + 16, file.size)).arrayBuffer(),
+    )
+    const view = new DataView(header.buffer, header.byteOffset, header.byteLength)
+    let boxSize = view.getUint32(0)
+    const boxType = new TextDecoder().decode(header.slice(4, 8))
     let headerSize = 8
     if (boxSize === 1) {
-      if (offset + 16 > bytes.length) return false
-      const extendedSize = view.getBigUint64(offset + 8)
+      if (header.byteLength < 16) return false
+      const extendedSize = view.getBigUint64(8)
       if (extendedSize > BigInt(Number.MAX_SAFE_INTEGER)) return false
       boxSize = Number(extendedSize)
       headerSize = 16
@@ -312,18 +317,17 @@ async function isFastStartH264(file: File): Promise<boolean> {
       return false
     }
 
-    if (boxSize < headerSize || offset + headerSize > bytes.length) return false
+    if (boxSize < headerSize || offset + boxSize > file.size) return false
     if (boxType === 'ftyp') hasFileType = true
     if (boxType === 'mdat') hasMediaData = true
     if (boxType === 'moov') {
-      if (hasMediaData || offset + boxSize > bytes.length) return false
-      const movieBox = new TextDecoder().decode(
-        bytes.slice(offset + headerSize, offset + boxSize),
+      if ((requireFastStart && hasMediaData) || boxSize > maxMovieBoxBytes) return false
+      const movie = new Uint8Array(
+        await file.slice(offset + headerSize, offset + boxSize).arrayBuffer(),
       )
-      return hasFileType && /avc1|avc3/.test(movieBox)
+      const movieBox = new TextDecoder().decode(movie)
+      return hasFileType && codecs.test(movieBox)
     }
-
-    if (offset + boxSize > bytes.length) return false
     offset += boxSize
   }
 
@@ -356,14 +360,15 @@ async function uploadPuncak(request: Request, env: Env): Promise<Response> {
 
   const kind = form.get('kind')
   const file = form.get('file')
-  const width = readDimension(form.get('width'))
-  const height = readDimension(form.get('height'))
+  const videoFormat = form.get('videoFormat')
+  const widthValue = form.get('width')
+  const heightValue = form.get('height')
+  const width = readDimension(widthValue)
+  const height = readDimension(heightValue)
   if (
     (kind !== 'photo' && kind !== 'video') ||
     !(file instanceof File) ||
-    file.size === 0 ||
-    width === null ||
-    height === null
+    file.size === 0
   ) {
     return jsonResponse({ error: 'Data dokumentasi tidak lengkap.' }, 400)
   }
@@ -373,6 +378,9 @@ async function uploadPuncak(request: Request, env: Env): Promise<Response> {
   if (kind === 'photo') {
     if (file.size > maxImageBytes) {
       return jsonResponse({ error: 'Ukuran foto asli melebihi batas 15 MB.' }, 413)
+    }
+    if (width === null || height === null) {
+      return jsonResponse({ error: 'Dimensi foto tidak valid.' }, 400)
     }
 
     const imageType = readImageType(
@@ -434,32 +442,75 @@ async function uploadPuncak(request: Request, env: Env): Promise<Response> {
   const poster = form.get('poster')
   const posterWidth = readDimension(form.get('posterWidth'))
   const posterHeight = readDimension(form.get('posterHeight'))
+  const videoExtension =
+    videoFormat === 'mov' && /\.mov$/i.test(file.name)
+      ? 'mov'
+      : videoFormat === 'mp4' && /\.mp4$/i.test(file.name)
+        ? 'mp4'
+        : null
+  if (videoExtension === null) {
+    return jsonResponse({ error: 'Pilih video dengan format MP4 atau MOV.' }, 415)
+  }
+  const videoContentType =
+    videoExtension === 'mov' ? 'video/quicktime' : 'video/mp4'
+  const videoError =
+    videoExtension === 'mov'
+      ? 'Video MOV harus H.264 atau HEVC dan maksimal 95 MB.'
+      : 'Video MP4 harus H.264 faststart, maksimal 1280 px, dan menyertakan poster WebP.'
+  const videoCodecs =
+    videoExtension === 'mov' ? /avc1|avc3|hvc1|hev1/ : /avc1|avc3/
+  const posterFieldsProvided =
+    poster !== null ||
+    form.get('posterWidth') !== null ||
+    form.get('posterHeight') !== null
+  const posterIsValid =
+    poster instanceof File &&
+    poster.size > 0 &&
+    poster.size <= maxImageBytes &&
+    posterWidth !== null &&
+    posterHeight !== null &&
+    isWebp(new Uint8Array(await poster.slice(0, 12).arrayBuffer()))
+  const videoWithPosterTooLarge =
+    poster instanceof File &&
+    posterIsValid &&
+    file.size + poster.size > 99 * 1024 * 1024
+  const dimensionsProvided = widthValue !== null || heightValue !== null
+  const dimensionsPartial =
+    (width === null) !== (height === null) ||
+    (dimensionsProvided && width === null && height === null)
   if (
     file.size > maxVideoBytes ||
-    (poster instanceof File && file.size + poster.size > 99 * 1024 * 1024) ||
-    Math.max(width, height) > 1280 ||
-    !isMp4(new Uint8Array(await file.slice(0, 12).arrayBuffer())) ||
-    !(await isFastStartH264(file)) ||
-    !(poster instanceof File) ||
-    poster.size === 0 ||
-    poster.size > maxImageBytes ||
-    posterWidth === null ||
-    posterHeight === null ||
-    !isWebp(new Uint8Array(await poster.slice(0, 12).arrayBuffer()))
+    videoWithPosterTooLarge ||
+    dimensionsPartial ||
+    (width !== null && height !== null && Math.max(width, height) > 1280) ||
+    !isIsoBmff(new Uint8Array(await file.slice(0, 12).arrayBuffer())) ||
+    !(await isCompatibleVideo(file, videoExtension === 'mp4', videoCodecs)) ||
+    (videoExtension === 'mp4' &&
+      (width === null || height === null || !posterIsValid)) ||
+    (videoExtension === 'mov' && posterFieldsProvided && !posterIsValid)
   ) {
     return jsonResponse(
-      { error: 'Video harus MP4 H.264 faststart, maksimal 1280 px, dan menyertakan poster WebP.' },
+      { error: videoError },
       415,
     )
   }
 
-  const metadata = { id, kind: 'video', alt, width: String(width), height: String(height) }
-  await Promise.all([
-    env.PHOTOS.put(`puncak/${id}-video.mp4`, file.stream(), {
-      httpMetadata: { contentType: 'video/mp4' },
+  const metadata = {
+    id,
+    kind: 'video',
+    alt,
+    ...(width !== null && height !== null
+      ? { width: String(width), height: String(height) }
+      : {}),
+  }
+  const uploads = [
+    env.PHOTOS.put(`puncak/${id}-video.${videoExtension}`, file.stream(), {
+      httpMetadata: { contentType: videoContentType },
       customMetadata: metadata,
     }),
-    env.PHOTOS.put(`puncak/${id}-poster.webp`, poster.stream(), {
+  ]
+  if (posterIsValid && poster instanceof File) {
+    uploads.push(env.PHOTOS.put(`puncak/${id}-poster.webp`, poster.stream(), {
       httpMetadata: { contentType: 'image/webp' },
       customMetadata: {
         ...metadata,
@@ -467,8 +518,9 @@ async function uploadPuncak(request: Request, env: Env): Promise<Response> {
         height: String(posterHeight),
         variant: 'poster',
       },
-    }),
-  ])
+    }))
+  }
+  await Promise.all(uploads)
   return jsonResponse({ id }, 201)
 }
 
@@ -607,8 +659,8 @@ async function listPuncakMedia(env: Env): Promise<
     poster?: string
     srcSet?: string
     alt: string
-    width: number
-    height: number
+    width?: number
+    height?: number
     uploaded: number
   }>
 > {
@@ -642,8 +694,8 @@ async function listPuncakMedia(env: Env): Promise<
     poster?: string
     srcSet?: string
     alt: string
-    width: number
-    height: number
+    width?: number
+    height?: number
     uploaded: number
   }> = []
 
@@ -653,7 +705,7 @@ async function listPuncakMedia(env: Env): Promise<
     const original = [...group.values()].find((object) =>
       /-original\.(?:jpg|png|webp|heic|heif)$/i.test(object.key),
     )
-    const video = group.get('video.mp4')
+    const video = group.get('video.mp4') ?? group.get('video.mov')
     const poster = group.get('poster.webp')
 
     if (large && small && original) {
@@ -690,25 +742,32 @@ async function listPuncakMedia(env: Env): Promise<
           ),
         })
       }
-    } else if (video && poster) {
+    } else if (video) {
       const metadata = video.customMetadata
       const width = Number(metadata?.width)
       const height = Number(metadata?.height)
+      const hasDimensions =
+        Number.isInteger(width) &&
+        Number.isInteger(height) &&
+        width > 0 &&
+        height > 0
+      const dimensionsMissing =
+        metadata?.width === undefined && metadata?.height === undefined
       if (
         metadata?.kind === 'video' &&
-        Number.isInteger(width) &&
-        Number.isInteger(height)
+        (hasDimensions || dimensionsMissing)
       ) {
         const baseUrl = `https://${env.PHOTOS_HOST}/images/puncak/${id}`
         media.push({
           id,
           type: 'video',
-          src: `${baseUrl}-video.mp4`,
-          poster: `${baseUrl}-poster.webp`,
+          src: `${baseUrl}-video.${video.key.endsWith('.mov') ? 'mov' : 'mp4'}`,
+          ...(poster ? { poster: `${baseUrl}-poster.webp` } : {}),
           alt: metadata.alt || 'Dokumentasi Puncak HAKRAB',
-          width,
-          height,
-          uploaded: Math.min(video.uploaded.getTime(), poster.uploaded.getTime()),
+          ...(hasDimensions ? { width, height } : {}),
+          uploaded: poster
+            ? Math.min(video.uploaded.getTime(), poster.uploaded.getTime())
+            : video.uploaded.getTime(),
         })
       }
     }

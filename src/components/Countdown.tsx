@@ -16,6 +16,7 @@ import {
 } from 'motion/react'
 import { ArrowUpRight } from 'lucide-react'
 import { praPhotos } from '../data/praPhotos'
+import { WRAPPED_2026_CONFIG } from '../data/wrapped2026'
 import { usePuncakMedia } from '../hooks/usePuncakMedia'
 import { RecapExperience } from './RecapExperience'
 import './Countdown.css'
@@ -423,15 +424,17 @@ export function Countdown() {
       {displayFinished ? (
         <div className="countdown__finished-inner">
           <div className="countdown__finished-content">
-            <p className="countdown__finished-eyebrow">ALGORION IV · RECAP 2026</p>
+            <p className="countdown__finished-eyebrow">
+              {WRAPPED_2026_CONFIG.copy.finishedEyebrow}
+            </p>
             <h2 id="finished-title" className="countdown__finished-title">
-              <span>HAKRAB 2026</span>{' '}
+              <span>{WRAPPED_2026_CONFIG.copy.finishedTitle}</span>{' '}
               <span className="countdown__finished-title-accent">
-                telah selesai
+                {WRAPPED_2026_CONFIG.copy.finishedTitleAccent}
               </span>
             </h2>
             <p className="countdown__finished-copy">
-              Cerita perjalanan sudah tersusun. Lihat kembali momen yang paling berkesan.
+              {WRAPPED_2026_CONFIG.copy.finishedCopy}
             </p>
             <button
               className="countdown__recap-cta"
@@ -440,7 +443,7 @@ export function Countdown() {
               onClick={() => setRecapOpen(true)}
             >
               <span className="countdown__recap-cta-label">
-                <strong>Buka recap</strong>
+                <strong>{WRAPPED_2026_CONFIG.copy.finishedCta}</strong>
               </span>
               <span className="countdown__recap-cta-icon" aria-hidden="true">
                 <ArrowUpRight size={20} strokeWidth={2.4} />

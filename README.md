@@ -177,10 +177,11 @@ Bagian **Dokumentasi Puncak HAKRAB** pada halaman uploader menerima beberapa fot
 sekaligus lewat pemilih berkas atau drag-and-drop. Foto disimpan bersama berkas aslinya dan
 dibuatkan varian WebP 800 px serta 1600 px dengan orientasi gambar diterapkan; aset masuk ke
 prefix R2 `puncak/` dan otomatis tampil pada keadaan selesai. Prefix R2 dibuat saat upload
-pertama. Video harus disiapkan lebih dulu sebagai MP4 H.264, sisi terpanjang maksimal 1280 px,
-`faststart`, dan maksimal 95 MB. Uploader memeriksa format, codec, urutan `moov`/`mdat`,
-dimensi, dan membuat poster WebP, tetapi tidak mentranskode video. Berkas video yang diunggah
-disimpan apa adanya dan tidak ada endpoint penghapusan.
+pertama. Video MP4 H.264 harus memiliki sisi terpanjang maksimal 1280 px, memakai `faststart`,
+dan berukuran maksimal 95 MB. MOV H.264/HEVC dibatasi 95 MB. MOV yang tak dapat dibaca browser
+diunggah tanpa poster dan pemeriksaan dimensi; pemutaran MOV/HEVC bergantung browser. Uploader
+memeriksa format dan codec, membuat poster WebP jika browser dapat membaca video, dan tidak
+mentranskode video. Berkas video disimpan apa adanya dan tidak ada endpoint penghapusan.
 
 Halaman uploader memiliki dua tujuan terpisah: **Galeri** mengunggah ke `gallery/`, sedangkan
 **Dokumentasi Puncak HAKRAB** mengunggah ke `puncak/`. Keduanya mendukung drag-and-drop dan

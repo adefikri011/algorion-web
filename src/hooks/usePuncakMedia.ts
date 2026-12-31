@@ -4,8 +4,6 @@ import { WRAPPED_2026_CONFIG } from '../data/wrapped2026'
 
 export type PuncakMedia = RecapMedia & {
   type: 'photo' | 'video'
-  width: number
-  height: number
 }
 
 type PuncakResponse = {
@@ -44,19 +42,23 @@ function parsePuncakGallery(payload: unknown, origin: string): PuncakMedia[] {
   return payload.media.flatMap((entry): PuncakMedia[] => {
     if (!isRecord(entry)) return []
     const { id, type, src, poster, srcSet, alt, width, height } = entry
+    const dimensionsProvided = width !== undefined || height !== undefined
+    const hasDimensions =
+      typeof width === 'number' &&
+      Number.isInteger(width) &&
+      width > 0 &&
+      typeof height === 'number' &&
+      Number.isInteger(height) &&
+      height > 0
     if (
       typeof id !== 'string' ||
       !/^[0-9a-f-]{36}$/i.test(id) ||
       (type !== 'photo' && type !== 'video') ||
       typeof src !== 'string' ||
       typeof alt !== 'string' ||
-      typeof width !== 'number' ||
-      !Number.isInteger(width) ||
-      width <= 0 ||
-      typeof height !== 'number' ||
-      !Number.isInteger(height) ||
-      height <= 0 ||
-      (type === 'video' && typeof poster !== 'string') ||
+      (type === 'photo' && !hasDimensions) ||
+      (dimensionsProvided && !hasDimensions) ||
+      (poster !== undefined && typeof poster !== 'string') ||
       (srcSet !== undefined && typeof srcSet !== 'string')
     ) {
       return []
@@ -71,8 +73,7 @@ function parsePuncakGallery(payload: unknown, origin: string): PuncakMedia[] {
         : {}),
       ...(typeof srcSet === 'string' ? { srcSet } : {}),
       alt,
-      width,
-      height,
+      ...(hasDimensions ? { width, height } : {}),
     }]
   })
 }
